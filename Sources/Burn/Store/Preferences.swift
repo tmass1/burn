@@ -26,6 +26,13 @@ final class Preferences {
     var showPercentInMenuBar: Bool {
         didSet { defaults.set(showPercentInMenuBar, forKey: "showPercentInMenuBar") }
     }
+    /// A black tab on the edge of the screen that opens the panel when the pointer rests on it. Off by default.
+    var sideTabEnabled: Bool {
+        didSet { defaults.set(sideTabEnabled, forKey: "sideTabEnabled") }
+    }
+    var sideTabEdge: SideTabEdge {
+        didSet { defaults.set(sideTabEdge.rawValue, forKey: "sideTabEdge") }
+    }
     /// Accounts with a ring of their own in the menu bar, beside the main one; in the order they were pinned.
     var pinnedAccountIDs: [String] {
         didSet { defaults.set(pinnedAccountIDs, forKey: "pinnedAccountIDs") }
@@ -161,6 +168,8 @@ final class Preferences {
         pollIntervalSeconds = stored > 0 ? stored : 180
         primaryAccountID = defaults.string(forKey: "primaryAccountID")
         showPercentInMenuBar = defaults.object(forKey: "showPercentInMenuBar") as? Bool ?? true
+        sideTabEnabled = defaults.bool(forKey: "sideTabEnabled")
+        sideTabEdge = defaults.string(forKey: "sideTabEdge").flatMap(SideTabEdge.init(rawValue:)) ?? .left
         pinnedAccountIDs = defaults.stringArray(forKey: "pinnedAccountIDs") ?? []
         hiddenAccountIDs = Set(defaults.stringArray(forKey: "hiddenAccountIDs") ?? [])
         customLabels = defaults.dictionary(forKey: "customLabels") as? [String: String] ?? [:]

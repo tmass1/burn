@@ -50,9 +50,13 @@ struct ForecastBar: View {
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.panelEntrance) private var entrance
     @State private var shownUsed: Double = 0
     @State private var shownLanding: Double = 0
+    @State private var capIn = false
 
+    /// In the side tab the bars stay empty while it's closed, ready to grow again when it opens.
+    private var waiting: Bool { entrance.isStaged && !entrance.isIn }
     private var over: Bool { (forecast ?? 0) > 100 }
     private var landing: Double { max(usedPercent, min(100, forecast ?? usedPercent)) }
 
@@ -75,6 +79,7 @@ struct ForecastBar: View {
                     Rectangle()
                         .fill(p.markCritical)
                         .frame(width: 3)
+                        .scaleEffect(x: capIn ? 1 : 0, anchor: .trailing)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
@@ -82,10 +87,24 @@ struct ForecastBar: View {
         }
         .frame(height: height)
         .onAppear {
+            guard !waiting else { return }
+            capIn = true
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.7)) { shownUsed = usedPercent; shownLanding = landing }
         }
-        .onChange(of: usedPercent) { _, _ in withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownUsed = usedPercent; shownLanding = landing } }
-        .onChange(of: forecast) { _, _ in withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownLanding = landing } }
+        .onChange(of: entrance.isIn) { _, isIn in
+            guard entrance.isStaged else { return }
+            withAnimation(entrance.moving(.grow, after: 0.03)) { shownUsed = isIn ? usedPercent : 0 }
+            withAnimation(entrance.moving(.sweep, after: 0.18)) { shownLanding = isIn ? landing : 0 }
+            withAnimation(entrance.moving(.pop, after: 0.5)) { capIn = isIn }
+        }
+        .onChange(of: usedPercent) { _, _ in
+            guard !waiting else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownUsed = usedPercent; shownLanding = landing }
+        }
+        .onChange(of: forecast) { _, _ in
+            guard !waiting else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownLanding = landing }
+        }
         .accessibilityElement()
         .accessibilityLabel("\(Int(usedPercent.rounded())) percent used" + (forecast.map { over ? ", runs out before the reset" : ", \(Int($0.rounded())) by the reset" } ?? ""))
     }

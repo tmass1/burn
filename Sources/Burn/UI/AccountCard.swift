@@ -11,6 +11,8 @@ struct AccountCard: View {
     var paces: [String: Pace] = [:]
 
     @Environment(\.colorScheme) private var scheme
+    /// When this account arrives, in the side tab.
+    @Environment(\.panelEntrance) private var entrance
     @State private var hovering = false
     /// A one-line reply to a row action ("Copied claude-atlas…"), in the subtitle's place for a moment.
     @State private var notice: String?
@@ -62,23 +64,29 @@ struct AccountCard: View {
                 header(now: context.date)
                 if !bars.isEmpty {
                     VStack(alignment: .leading, spacing: 5) {
-                        ForEach(bars) { barRow($0, now: context.date) }
+                        ForEach(Array(bars.enumerated()), id: \.element.id) { index, window in
+                            // Each line keeps its own time, so every window and model arrives on its own.
+                            barRow(window, now: context.date, line: entrance.after(PanelEntrance.Timing.line(index)))
+                                .environment(\.panelEntrance, entrance.after(PanelEntrance.Timing.line(index)))
+                        }
                         if !notes.isEmpty {
                             Text(notes.joined(separator: " · "))
                                 .font(.system(size: 11).monospacedDigit())
                                 .foregroundStyle(p.muted)
                                 .lineLimit(1)
+                                .entrance(after: PanelEntrance.Timing.line(bars.count), slide: 8)
                         }
                     }
                     .opacity(snapshot.isStale ? 0.55 : 1)
                 }
                 if let problem = snapshot.problem {
                     problemLine(problem, standalone: bars.isEmpty)
+                        .entrance(after: PanelEntrance.Timing.line(bars.count), slide: 8)
                 }
             }
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rectangle().fill(p.divider).frame(height: 1) }
+            .overlay(alignment: .top) { Rectangle().fill(p.divider).frame(height: 1).drawnFromEdge() }
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
         }
@@ -89,28 +97,37 @@ struct AccountCard: View {
     private func header(now: Date) -> some View {
         HStack(spacing: 7) {
             ProviderTile(provider: snapshot.providerID, size: 18)
+                .entrance(scale: 0.55, curve: .pop)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(settings.label(for: snapshot))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(p.ink)
                     .lineLimit(1)
                     .layoutPriority(1)
+                    .entrance(after: 0.03, slide: 10)
                 Text(notice ?? subtitleLine)
                     .font(.system(size: 11))
                     .foregroundStyle(p.muted)
                     .lineLimit(1)
+                    .entrance(after: 0.09, slide: 6)
             }
             if let surge {
                 SurgeChip(text: surge.text, help: surge.help)
+                    .entrance(after: 0.2, scale: 0.85, curve: .pop)
             }
             Spacer(minLength: 8)
-            if bars.isEmpty, let problem = snapshot.problem {
-                ProblemFix(problem: problem)
-            } else if snapshot.isStale {
-                StaleBadge(since: snapshot.fetchedAt)
-            } else {
-                verdict(now: now)
+            Group {
+                if bars.isEmpty, let problem = snapshot.problem {
+                    ProblemFix(problem: problem)
+                } else if snapshot.isStale {
+                    StaleBadge(since: snapshot.fetchedAt)
+                } else {
+                    verdict(now: now)
+                }
             }
+            // Last, once the bars have had their say. The flame inside reads the later time too.
+            .environment(\.panelEntrance, entrance.after(0.3))
+            .entrance(after: 0.3, scale: 0.92, anchor: .trailing)
         }
         .frame(minHeight: 18)
         .help(snapshot.identity ?? "")
@@ -190,21 +207,24 @@ struct AccountCard: View {
 
     // MARK: - Bars
 
-    private func barRow(_ w: UsageWindow, now: Date) -> some View {
+    private func barRow(_ w: UsageWindow, now: Date, line: PanelEntrance) -> some View {
         let pace = paces[w.id]
         let forecast = snapshot.isStale ? nil : pace?.forecast(for: w, now: now)
         return HStack(spacing: 8) {
             FieldLabel(text: w.title)
                 .frame(width: 52, alignment: .leading)
                 .help(w.title)
+                .entrance(slide: 8)
             ForecastBar(usedPercent: w.usedPercent, forecast: forecast, stale: snapshot.isStale)
-            numbers(w, forecast: forecast)
+                .entrance()
+            numbers(w, forecast: forecast, line: line)
                 .frame(width: 62, alignment: .trailing)
             Text(resetText(w, now: now))
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(p.muted)
                 .lineLimit(1)
                 .frame(width: 62, alignment: .trailing)
+                .entrance(after: 0.14)
         }
         .frame(height: 14)
         .help(paceHelp(w, pace: pace, now: now))
@@ -212,16 +232,24 @@ struct AccountCard: View {
 
     /// "18 → 21": used now, then where it lands by the reset — "out" when it gets there first, a dash until there
     /// is a pace to go on.
-    private func numbers(_ w: UsageWindow, forecast: Double?) -> some View {
+    private func numbers(_ w: UsageWindow, forecast: Double?, line: PanelEntrance) -> some View {
         let landing: Text = switch forecast {
         case let f? where f > 100: Text("out").foregroundStyle(p.textCritical).fontWeight(.semibold)
         case let f?: Text("\(Int(f.rounded()))").foregroundStyle(p.muted)
         case nil: Text("–").foregroundStyle(p.muted.opacity(0.6))
         }
+        let runsOut = (forecast ?? 0) > 100
         return HStack(spacing: 3) {
-            Text("\(Int(w.usedPercent.rounded()))").foregroundStyle(p.ink.opacity(0.85))
+            // Counts up in step with the solid bar: the same start, the same curve.
+            CountUp(value: !line.isStaged || line.isIn ? w.usedPercent : 0)
+                .foregroundStyle(p.ink.opacity(0.85))
+                .animation(line.isStaged ? line.moving(.grow, after: 0.03) : nil, value: line.isIn)
+                .entrance()
             Text("→").foregroundStyle(p.muted.opacity(0.55))
+                .entrance(after: 0.16)
+            // Where it lands arrives as the stripes get there; "out" when they reach the end.
             landing
+                .entrance(after: runsOut ? 0.46 : 0.3, scale: runsOut ? 0.8 : 1, anchor: .trailing, curve: runsOut ? .pop : .settle)
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
         .lineLimit(1)
@@ -298,8 +326,16 @@ struct VerdictLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol)
-                .font(.system(size: 10, weight: .bold))
+            Group {
+                if symbol == "flame.fill" {
+                    Image(systemName: symbol)
+                        .font(.system(size: 10, weight: .bold))
+                        .flare(color)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 10, weight: .bold))
+                }
+            }
             Text(text)
                 .font(.system(size: 11.5, weight: .bold).monospacedDigit())
                 .lineLimit(1)

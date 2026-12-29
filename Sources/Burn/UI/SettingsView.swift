@@ -206,6 +206,20 @@ struct AppearancePane: View {
                 }
                 SettingsNote("A pinned account gets a ring of its own beside the main one, in the order pinned; right-click a ring to unpin it.")
             }
+            SettingsSection("Side tab") {
+                SettingsRow("Show Burn as a side tab") {
+                    Toggle("Show Burn as a side tab", isOn: $settings.sideTabEnabled)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .controlSize(.small)
+                }
+                Hairline()
+                SettingsRow("Edge of the screen") {
+                    SegmentedWell(options: SideTabEdge.allCases.map { ($0, $0.title) }, selection: $settings.sideTabEdge)
+                        .frame(width: 140)
+                }
+                SettingsNote("A small tab on the edge of the screen. Rest the pointer on it to see every account. It glows when an account is close to running out. If another display sits on that side, the tab goes on the outer display. The ring stays in the menu bar.")
+            }
         }
     }
 

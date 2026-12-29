@@ -20,19 +20,25 @@ struct PanelView: View {
     var store: UsageStore
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.panelEntrance) private var entrance
     private var p: Palette { .resolve(scheme) }
 
     var body: some View {
         let cards = store.visibleSnapshots
         VStack(spacing: 0) {
             header
-            if !VendorStatus.shared.trouble.isEmpty { vendorNotice }
+            if !VendorStatus.shared.trouble.isEmpty {
+                vendorNotice
+                    .entrance(after: PanelEntrance.Timing.legend, slide: 8)
+            }
             VStack(spacing: 0) {
                 if cards.isEmpty {
                     emptyState
+                        .entrance(after: PanelEntrance.Timing.firstAccount)
                 } else {
-                    ForEach(cards) { snapshot in
+                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, snapshot in
                         AccountCard(snapshot: snapshot, paces: store.paces[snapshot.id] ?? [:])
+                            .environment(\.panelEntrance, entrance.after(PanelEntrance.Timing.account(index, of: cards.count)))
                     }
                 }
             }
@@ -71,27 +77,33 @@ struct PanelView: View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
             HStack(spacing: 6) {
                 Wordmark(height: 17, ink: p.title)
+                    .entrance(after: PanelEntrance.Timing.logo, slide: 6, scale: 0.86, anchor: .leading, curve: .pop)
                 Spacer(minLength: 10)
-                if let version = Updater.shared.available {
-                    UpdatePill(version: version)
-                } else {
-                    // The legend at full length when it fits beside the buttons, shorter when it doesn't.
-                    ViewThatFits(in: .horizontal) {
-                        legend(full: true)
-                        legend(full: false)
-                        Color.clear.frame(width: 0, height: 0)
+                Group {
+                    if let version = Updater.shared.available {
+                        UpdatePill(version: version)
+                    } else {
+                        // The legend at full length when it fits beside the buttons, shorter when it doesn't.
+                        ViewThatFits(in: .horizontal) {
+                            legend(full: true)
+                            legend(full: false)
+                            Color.clear.frame(width: 0, height: 0)
+                        }
                     }
                 }
+                .entrance(after: PanelEntrance.Timing.legend)
                 HeaderButton(symbol: "arrow.clockwise",
                              help: store.lastRefresh.map { "Refresh now — updated \(Relative.ago($0, from: context.date))" } ?? "Refresh now",
                              spinning: store.isRefreshing) {
                     Task { await store.refresh(force: true) }
                 }
+                .entrance(after: PanelEntrance.Timing.buttons, scale: 0.8)
                 HeaderButton(symbol: "gearshape", help: "Settings") {
                     PanelActions.shared.hide()
                     NSApp.activate()
                     SettingsOpener.open()
                 }
+                .entrance(after: PanelEntrance.Timing.buttons + 0.03, scale: 0.8)
             }
             .padding(.leading, 14)
             .padding(.trailing, 8)

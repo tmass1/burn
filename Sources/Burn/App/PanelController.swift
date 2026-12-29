@@ -104,7 +104,9 @@ final class PanelController {
 
     /// Writes a PNG of the panel as it is on screen (shows it first if needed). An app may capture its own windows
     /// without the screen-recording permission, which makes this a cheap way to review the design from a script.
-    func capture(to file: URL, target: String = "panel") {
+    /// `burst` writes that many frames, name-0.png, name-1.png…, about 70 ms apart, starting right away: for reviewing
+    /// an animation from a script.
+    func capture(to file: URL, target: String = "panel", burst: Int = 1) {
         if target == "menubar" {
             // The status item is hosted by the system, not by this process, so draw the button view directly.
             guard let button = PanelActions.shared.statusButton() else { Log.write("capture failed: no status button"); return }
@@ -122,22 +124,29 @@ final class PanelController {
         } else if target == "front" {
             // Whatever else Burn has in front — Software Update, an alert.
             window = NSApp.orderedWindows.first { $0.isVisible && $0 !== panel && $0.frame.width > 200 }
+        } else if target == "sidetab" {
+            window = SideTabs.shared.reviewWindow
         } else {
             if !panel.isVisible { show(anchor: .screenTop, key: false) }
             window = panel
         }
         let number = window?.windowNumber ?? -1
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            guard number > 0, number <= Int(UInt32.max) else { Log.write("capture failed: no window for target \(target)"); return }
-            let id = CGWindowID(number)
-            guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, id, [.boundsIgnoreFraming, .bestResolution]) else {
-                Log.write("capture failed: no image for window \(id)")
-                return
+        let extensionless = file.deletingPathExtension().path
+        for frame in 0..<max(1, burst) {
+            let output = burst > 1 ? URL(fileURLWithPath: "\(extensionless)-\(frame).png") : file
+            let wait = burst > 1 ? Double(frame) * 0.07 : 0.8
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+                guard number > 0, number <= Int(UInt32.max) else { Log.write("capture failed: no window for target \(target)"); return }
+                let id = CGWindowID(number)
+                guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, id, [.boundsIgnoreFraming, .bestResolution]) else {
+                    Log.write("capture failed: no image for window \(id)")
+                    return
+                }
+                let rep = NSBitmapImageRep(cgImage: cg)
+                guard let png = rep.representation(using: .png, properties: [:]) else { return }
+                try? png.write(to: output)
+                Log.write("captured window \(id) to \(output.path)")
             }
-            let rep = NSBitmapImageRep(cgImage: cg)
-            guard let png = rep.representation(using: .png, properties: [:]) else { return }
-            try? png.write(to: file)
-            Log.write("captured window \(id) to \(file.path)")
         }
     }
 

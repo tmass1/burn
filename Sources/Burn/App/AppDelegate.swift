@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let store = UsageStore.shared
         panel = PanelController(store: store)
         statusItem = StatusItemController(store: store, panel: panel)
+        SideTabs.shared.start()
 
         KeyboardShortcuts.onKeyUp(for: .togglePanel) { [weak self] in
             self?.panel.toggle(anchor: .screenTop)
@@ -36,8 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// `burn://toggle`, `burn://show`, `burn://hide`, `burn://refresh`, `burn://update`, `burn://settings[?tab=accounts]`
     /// — for Shortcuts and scripts.
-    /// `burn://capture?path=/tmp/panel.png[&target=menubar|settings|front]` writes a PNG of the panel (or that window); `burn://demo` fills it with fixture
-    /// accounts (every state at once) for design work; `burn://live` goes back to real data.
+    /// `burn://capture?path=/tmp/panel.png[&target=menubar|settings|front|sidetab]` writes a PNG of the panel (or that window); `burn://demo` fills it with fixture
+    /// accounts (every state at once) for design work; `burn://live` goes back to real data. `burn://sidetab?state=open|rest|peek`
+    /// holds the side tab in that state for design work.
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             Log.write("url: \(url.absoluteString)")
@@ -54,6 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 panel.hide()
                 NSApp.activate()
                 SettingsOpener.open(tab: query.first { $0.name == "tab" }?.value.flatMap(SettingsTab.init(rawValue:)))
+            case "sidetab":
+                if let state = query.first(where: { $0.name == "state" })?.value { SideTabs.shared.review(state: state) }
             case "alerts":
                 if query.contains(where: { $0.name == "test" }) { Alerts.shared.deliverSample() }
             case "appearance":
@@ -70,7 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                    let window = SettingsOpener.window {
                     window.setContentSize(NSSize(width: window.frame.width, height: height))
                 }
-                panel.capture(to: URL(fileURLWithPath: path), target: target)
+                let burst = query.first { $0.name == "burst" }?.value.flatMap(Int.init) ?? 1
+                panel.capture(to: URL(fileURLWithPath: path), target: target, burst: burst)
             default: break
             }
         }
