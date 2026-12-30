@@ -1,8 +1,9 @@
 import AppKit
 import UserNotifications
 
-/// Four things worth interrupting for: a window crossing the threshold, a window that was getting low resetting —
-/// room is back — a window that won't last at its pace, and usage running at several times this account's usual.
+/// Five things worth interrupting for: a window crossing the threshold, a window that was getting low resetting —
+/// room is back — a window that won't last at its pace, usage running at several times this account's usual, and a
+/// sign-in that expired, since the numbers stop there.
 /// Anything else is what the panel is for.
 @MainActor
 final class Alerts: NSObject, UNUserNotificationCenterDelegate {
@@ -108,6 +109,37 @@ final class Alerts: NSObject, UNUserNotificationCenterDelegate {
         guard pace.verdict != .early, pace.verdict != .stalled, let multiple = pace.multiple else { return false }
         return pace.rate >= Baseline.rateFloor(kind: kind) && multiple >= threshold
     }
+
+    /// The fifth: an account Burn was reading has been signed out, so its numbers have stopped. Once per expiry, also
+    /// across launches; after quiet hours, or once notifications are turned on, it still speaks.
+    func evaluateSignIns(previous: [AccountSnapshot], current: [AccountSnapshot]) {
+        let settings = Preferences.shared
+        guard settings.notificationsEnabled, !settings.isQuiet() else { return }
+        let key = "notifiedSignInExpiries"
+        var notified = UserDefaults.standard.dictionary(forKey: key) as? [String: Int] ?? [:]
+        for snapshot in Self.expiredSignIns(previous: previous, current: current, notified: notified) where !settings.hiddenAccountIDs.contains(snapshot.id) {
+            let label = settings.label(for: snapshot)
+            deliver(key: "\(snapshot.id)|signedOut|\(Self.lastRead(snapshot))",
+                    title: "Sign in to \(label) again",
+                    body: "The sign-in expired, so Burn can't update its usage. Click to open Burn.",
+                    sound: false, account: snapshot.id)
+            notified[snapshot.id] = Self.lastRead(snapshot)
+        }
+        UserDefaults.standard.set(notified, forKey: key)
+    }
+
+    /// Accounts with old numbers that were signed out on two refreshes in a row (one refusal can be the vendor's CLI
+    /// renewing the same sign-in at that moment), minus those already announced. The last good read names the expiry.
+    nonisolated static func expiredSignIns(previous: [AccountSnapshot], current: [AccountSnapshot], notified: [String: Int]) -> [AccountSnapshot] {
+        let already = Set(previous.filter { $0.problem?.kind == .signedOut }.map(\.id))
+        return current.filter { snapshot in
+            snapshot.problem?.kind == .signedOut && snapshot.isStale && !snapshot.windows.isEmpty
+                && already.contains(snapshot.id) && !snapshot.id.hasPrefix("demo:")
+                && notified[snapshot.id] != lastRead(snapshot)
+        }
+    }
+
+    nonisolated private static func lastRead(_ snapshot: AccountSnapshot) -> Int { Int(snapshot.fetchedAt.timeIntervalSince1970) }
 
     /// And on the model side: a model, or an account, doing several times a typical day's API-priced work today.
     /// One banner per model per day; the account total only speaks when no single model already did.

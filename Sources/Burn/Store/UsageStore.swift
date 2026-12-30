@@ -185,6 +185,7 @@ final class UsageStore {
         computePaces(now: now)
         persist()
         Alerts.shared.evaluate(previous: previous, current: snapshots)
+        Alerts.shared.evaluateSignIns(previous: previous, current: snapshots)
         Alerts.shared.evaluatePace(snapshots: snapshots, paces: paces)
         Alerts.shared.evaluateSurge(snapshots: snapshots, paces: paces)
     }
