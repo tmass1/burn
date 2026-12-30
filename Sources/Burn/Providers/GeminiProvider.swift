@@ -95,9 +95,12 @@ struct GeminiProvider: Provider {
     // MARK: - Code Assist, as Antigravity asks it
 
     private static func load(_ auth: Auth, source: Source) async throws -> AccountSnapshot {
-        let summary: SummaryResponse = try await cloudCode("retrieveUserQuotaSummary", token: auth.accessToken, userAgent: "antigravity", body: [:])
-        // Plan name is decoration; a failure there must not hide the numbers.
-        let tier: LoadResponse? = try? await cloudCode("loadCodeAssist", token: auth.accessToken, userAgent: "agy", body: [:])
+        // Google files the quota under the account's Code Assist project, and names the project only when the caller says
+        // which product it is; without either, the account looks unlicensed (403 SUBSCRIPTION_REQUIRED). The plan name
+        // comes along. A failure here must not hide the numbers: some accounts may answer without a project.
+        let tier: LoadResponse? = try? await cloudCode("loadCodeAssist", token: auth.accessToken, userAgent: "antigravity", body: ["metadata": ["ideType": "ANTIGRAVITY"]])
+        let summary: SummaryResponse = try await cloudCode("retrieveUserQuotaSummary", token: auth.accessToken, userAgent: "antigravity",
+                                                           body: tier?.cloudaicompanionProject.map { ["project": $0] } ?? [:])
         let buckets = (summary.response?.groups ?? summary.groups ?? []).flatMap { $0.buckets ?? [] }
         guard !buckets.isEmpty else {
             Log.write("gemini quota summary had no buckets: \(summary.rawDescription)")
@@ -138,7 +141,7 @@ struct GeminiProvider: Provider {
     /// "Google AI Pro" → "Pro"; Google's tier names are long.
     private static func planLabel(_ name: String) -> String {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        for keyword in ["Ultra", "Pro", "Free"] where trimmed.localizedCaseInsensitiveContains(keyword) { return keyword }
+        for keyword in ["Ultra", "Pro", "Free", "Starter"] where trimmed.localizedCaseInsensitiveContains(keyword) { return keyword }
         return trimmed
     }
 
@@ -179,7 +182,7 @@ struct GeminiProvider: Provider {
                                      command: nil, action: again)
         case ProviderError.http(403, _):
             problem = AccountProblem(kind: .error, title: "Google declined this account",
-                                     hint: "Code Assist refused the Antigravity quota for this Google account.", command: nil)
+                                     hint: "Google wouldn't share this account's usage. Check that the account works in the Antigravity app.", command: nil)
         case ProviderError.http(429, _):
             problem = AccountProblem(kind: .throttled, title: "Rate limited", hint: "Google is throttling quota lookups. Backing off.", command: nil)
         case let ProviderError.http(code, _):
@@ -344,6 +347,7 @@ struct GeminiProvider: Provider {
         struct Tier: Decodable { var id: String?; var name: String? }
         var currentTier: Tier?
         var paidTier: Tier?
+        var cloudaicompanionProject: String?
     }
 }
 

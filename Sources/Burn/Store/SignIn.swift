@@ -284,7 +284,7 @@ final class SignIn {
     private func startGoogle(hint: String?) {
         let login = GoogleLogin()
         google = login
-        let existing = Set(UsageStore.shared.snapshots.filter { $0.providerID == .gemini }.compactMap(\.identity))
+        let shown = UsageStore.shared.snapshots
         Log.write("sign-in started: google (gemini)\(hint.map { " as \($0)" } ?? "")")
         Task { @MainActor in
             defer { google = nil }
@@ -293,7 +293,7 @@ final class SignIn {
                     self?.job?.loginURL = url
                     self?.job?.output += "Opening Google's sign-in…\n\(url.absoluteString)\n"
                 }
-                if existing.contains(tokens.email) {
+                if Self.isDuplicateGoogle(tokens.email, hint: hint, shown: shown, owned: Set(GeminiAccounts.all().map(\.email))) {
                     job?.status = .duplicate("That signed in as \(tokens.email) — a Gemini account Burn already shows. Pick a different account in Google's chooser next time.")
                     Log.write("sign-in duplicate: \(tokens.email)")
                     return
@@ -308,6 +308,15 @@ final class SignIn {
                 Log.write("sign-in failed: gemini — \(error.localizedDescription)")
             }
         }
+    }
+
+    /// Whether a finished Google sign-in is an account Burn already shows and has no use for. Signing one of Burn's
+    /// own accounts back in — asked for by name, or because its card is signed out — is a repair, and replaces the old
+    /// tokens. An account that comes from the Antigravity app is that app's to sign in.
+    nonisolated static func isDuplicateGoogle(_ email: String, hint: String?, shown: [AccountSnapshot], owned: Set<String>) -> Bool {
+        guard let card = shown.first(where: { $0.providerID == .gemini && $0.identity == email }) else { return false }
+        guard owned.contains(email) else { return true }
+        return hint != email && card.problem?.kind != .signedOut
     }
 
     func dismiss() {
