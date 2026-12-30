@@ -10,12 +10,14 @@ final class PanelController {
         case below(NSView)
     }
 
-    static let width: CGFloat = 420
+    static let width: CGFloat = 444
 
     private let panel: FloatingPanel
     private let host: NSHostingView<PanelRoot>
     private let store: UsageStore
     private(set) var lastHiddenAt: Date = .distantPast
+    /// While the panel slides in, its window belongs to that animation.
+    private var isArriving = false
 
     var isVisible: Bool { panel.isVisible }
 
@@ -40,6 +42,11 @@ final class PanelController {
         host.sizingOptions = [.intrinsicContentSize]
         panel.contentView = host
 
+        // Not from inside the layout pass that measured it.
+        host.rootView.onHeight = { [weak self] _ in
+            DispatchQueue.main.async { self?.fitHeight() }
+        }
+
         panel.onCancel = { [weak self] in self?.hide() }
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.hide() }
@@ -56,7 +63,7 @@ final class PanelController {
     /// activation would otherwise hand key status straight back and the panel would hide itself.
     func show(anchor: Anchor, key: Bool = true) {
         host.layoutSubtreeIfNeeded()
-        let size = NSSize(width: Self.width, height: max(120, host.fittingSize.height))
+        let size = NSSize(width: Self.width, height: contentHeight)
         panel.setContentSize(size)
 
         let screen = Self.screenUnderMouse()
@@ -80,13 +87,40 @@ final class PanelController {
         panel.alphaValue = 0
         if key { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
         Log.write("panel shown at \(origin)")
+        isArriving = true
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.14
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
             panel.animator().setFrameOrigin(origin)
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                self?.isArriving = false
+                self?.fitHeight()
+            }
         }
         store.refreshIfStale()
+    }
+
+    private var contentHeight: CGFloat { max(120, host.fittingSize.height.rounded(.up)) }
+
+    /// Follows the content when an account opens or closes, or a refresh adds a line.
+    private func fitHeight() {
+        guard panel.isVisible, !isArriving else { return }
+        let frame = Self.resized(panel.frame, toHeight: contentHeight, within: panel.screen?.visibleFrame)
+        if frame != panel.frame { panel.setFrame(frame, display: true) }
+    }
+
+    /// Keeps the top edge where it is. Only a panel that would run off the bottom of the screen moves up, and never so
+    /// far that its top goes off instead.
+    static func resized(_ frame: NSRect, toHeight height: CGFloat, within visible: NSRect?) -> NSRect {
+        var out = frame
+        out.size.height = height
+        out.origin.y = frame.maxY - height
+        if let visible, out.minY < visible.minY + 8, frame.minY >= visible.minY + 8 {
+            out.origin.y = max(out.minY, min(visible.minY + 8, visible.maxY - height))
+        }
+        return out
     }
 
     func hide() {

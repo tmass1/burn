@@ -39,13 +39,13 @@ struct RingGauge: View {
 }
 
 /// A window as two marks in one 8 pt lane: solid to what is used now, hatched on to where this pace lands by the
-/// reset. Hatching that would run past the end stops there behind a red cap — the window won't last. Colours follow
-/// the usual thresholds: the solid part by where it is, the hatching by where it lands.
+/// reset. Hatching that would run past the end stops there behind a red cap — the window won't last. Both parts share
+/// one colour, from where the window lands (`WindowOutlook`).
 struct ForecastBar: View {
     var usedPercent: Double
     /// From `Pace.forecast`; nil draws the solid part alone.
     var forecast: Double?
-    var stale: Bool = false
+    var tone: Theme.Tone
     var height: CGFloat = 8
 
     @Environment(\.colorScheme) private var scheme
@@ -62,18 +62,16 @@ struct ForecastBar: View {
 
     var body: some View {
         let p = Palette.resolve(scheme)
-        let usedTone = Theme.tone(forUsedPercent: usedPercent, stale: stale)
-        let landingTone = over ? Theme.Tone.critical : Theme.tone(forUsedPercent: landing, stale: stale)
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .leading) {
                 Rectangle().fill(p.lane)
-                Hatch(color: landingTone.mark(p))
+                Hatch(color: tone.mark(p))
                     .opacity(0.8)
                     .frame(width: max(0, width * (shownLanding - shownUsed) / 100))
                     .offset(x: width * shownUsed / 100)
                 Rectangle()
-                    .fill(usedTone.mark(p))
+                    .fill(tone.mark(p))
                     .frame(width: width * min(100, shownUsed) / 100)
                 if over {
                     Rectangle()

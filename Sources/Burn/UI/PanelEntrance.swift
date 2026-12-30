@@ -4,7 +4,7 @@ import SwiftUI
 /// line inside an account a beat after that, so nothing lands all at once:
 ///
 ///     0.00  the tab springs open
-///     0.06  the logo, then the legend and the header buttons
+///     0.06  the logo, then the header buttons (and an update or incident notice, if any)
 ///     0.12  the first account: its divider draws out from the screen's edge, its tile pops, its name slides in
 ///     +0.07 each line: label, then the bar growing with its number counting up in step
 ///     +0.18 …the forecast stripes shoot past the end of the solid bar

@@ -95,19 +95,16 @@ enum Theme {
 /// Fritter's dark tokens, lifted from the design, and the panel's glass; the light set is derived from them with the
 /// same structure. Alphas matter on the glass — the desktop shows through the panel, faintly.
 struct Palette {
-    var glassTop: Color      // the panel's tint over the blurred desktop, at the top…
-    var glassBottom: Color   // …and at the bottom, a little denser
-    var sheen: Color         // the light down the glass's top third
-    var rimTop: Color        // the glass's edge where the light catches it…
     var rim: Color           // …and everywhere else
     var lane: Color          // the faint track a forecast bar runs in
     var well: Color          // the list card that holds the account cards
-    var card: Color          // an account card
+    var card: Color          // a card in Settings and Usage: thin, so it lifts off the glass whatever is behind it
     var cardWarning: Color   // …when its tightest window is getting low
     var cardCritical: Color  // …when it is nearly out
     var ink: Color           // text, active icons
     var title: Color         // the app title
     var muted: Color         // secondary text, labels, inactive icons
+    var textFine: Color      // a verdict that the account lasts
     var textWarning: Color   // the name on a getting-low card
     var textCritical: Color  // the name on a nearly-out card
     var control: Color       // buttons and selects
@@ -122,32 +119,34 @@ struct Palette {
     var markWarning: Color
     var markCritical: Color
     var ground: Color        // solid slate, for a symbol drawn on an ink-filled tile
-    var page: Color          // the solid ground of an ordinary window (Settings)
+    var frame: Color         // the glass under the panel, Settings and Usage: Fritter's frame, a step below the slate
+    var page: Color          // the slate, solid: sheets and small previews
     var divider: Color       // a hairline between rows in a card
 
     static let dark = Palette(
-        glassTop: Color(hex: "#1a1f279e"), glassBottom: Color(hex: "#13171db8"), sheen: Color(hex: "#ffffff0f"),
-        rimTop: Color(hex: "#ffffff29"), rim: Color(hex: "#ffffff17"), lane: Color(hex: "#ffffff0f"), well: Color(hex: "#1b212af7"), card: Color(hex: "#222832f5"),
+        rim: Color(hex: "#ffffff17"), lane: Color(hex: "#ffffff0f"), well: Color(hex: "#1b212af7"), card: Color(hex: "#262d37bf"),
         cardWarning: Color(hex: "#f2c97226"), cardCritical: Color(hex: "#dd2f2826"),
         ink: Color(hex: "#f3f3f3"), title: Color(hex: "#f5f5f5"), muted: Color(hex: "#a1a1a1"),
-        textWarning: Color(hex: "#f1cc71"), textCritical: Color(hex: "#ffa49b"),
-        control: Color(hex: "#293039"), controlTop: Color(hex: "#353e4a"), controlShadow: Color(hex: "#0000000d"),
+        textFine: Color(hex: "#4ac778"), textWarning: Color(hex: "#f1cc71"), textCritical: Color(hex: "#ffa49b"),
+        control: Color(hex: "#ffffff14"), controlTop: Color(hex: "#ffffff24"), controlShadow: Color(hex: "#0000000d"),
         track: Color(hex: "#00000033"), badge: Color(hex: "#f5f5f51a"), badgeText: Color(hex: "#f3f3f3cc"),
         badgeRed: Color(hex: "#de2f26"), hairline: Color(hex: "#f3f3f340"),
         markFine: Color(hex: "#4ac778"), markWarning: Color(hex: "#f2c972"), markCritical: Color(hex: "#de2f26"),
-        ground: Color(hex: "#1b212a"), page: Color(hex: "#1b212a"), divider: Color(hex: "#ffffff0f"))
+        ground: Color(hex: "#1b212a"), frame: Color(hex: "#0f141c"), page: Color(hex: "#1b212a"), divider: Color(hex: "#ffffff0f"))
 
     static let light = Palette(
-        glassTop: Color(hex: "#ffffffad"), glassBottom: Color(hex: "#f6f7f9c7"), sheen: Color(hex: "#ffffff66"),
-        rimTop: Color(hex: "#ffffffd9"), rim: Color(hex: "#0000001a"), lane: Color(hex: "#0000000f"), well: Color(hex: "#eef0f3"), card: Color(hex: "#ffffff"),
+        rim: Color(hex: "#0000001a"), lane: Color(hex: "#0000000f"), well: Color(hex: "#eef0f3"), card: Color(hex: "#ffffffb3"),
         cardWarning: Color(hex: "#f2c97238"), cardCritical: Color(hex: "#dd2f281f"),
-        ink: Color(hex: "#1c1c1e"), title: Color(hex: "#111114"), muted: Color(hex: "#6b6f76"),
-        textWarning: Color(hex: "#8a6100"), textCritical: Color(hex: "#b3261e"),
-        control: Color(hex: "#e9ebef"), controlTop: Color(hex: "#f7f8fa"), controlShadow: Color(hex: "#0000001a"),
+        ink: Color(hex: "#1c1c1e"), title: Color(hex: "#111114"), muted: Color(hex: "#4f535a"),
+        textFine: Color(hex: "#115a2e"), textWarning: Color(hex: "#674700"), textCritical: Color(hex: "#9a1c15"),
+        control: Color(hex: "#0000000f"), controlTop: Color(hex: "#f7f8fa"), controlShadow: Color(hex: "#0000001a"),
         track: Color(hex: "#0000001a"), badge: Color(hex: "#0000000f"), badgeText: Color(hex: "#1c1c1ecc"),
         badgeRed: Color(hex: "#de2f26"), hairline: Color(hex: "#00000026"),
         markFine: Color(hex: "#2fa35c"), markWarning: Color(hex: "#d9a520"), markCritical: Color(hex: "#de2f26"),
-        ground: .white, page: Color(hex: "#eef0f3"), divider: Color(hex: "#0000000f"))
+        ground: .white, frame: Color(hex: "#f0eff5"), page: Color(hex: "#eef0f3"), divider: Color(hex: "#0000000f"))
+
+    /// The recessed ground of rows that opened inside a card.
+    var inset: Color { ground == Palette.light.ground ? Color(hex: "#f7f8fa") : track }
 
     static func resolve(_ scheme: ColorScheme) -> Palette { scheme == .dark ? .dark : .light }
 }
@@ -215,33 +214,7 @@ struct WindowMaterial: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
-/// The panel's ground: frosted glass. The desktop blurred behind the window, the slate tinted over it at 62–72 % so
-/// the wallpaper and whatever window is behind come through faintly, and a soft sheen down the top third. With Reduce
-/// Transparency on, the material draws opaque by itself.
-struct PanelGlass: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let p = Palette.resolve(scheme)
-        WindowMaterial()
-            .overlay(LinearGradient(colors: [p.glassTop, p.glassBottom], startPoint: .top, endPoint: .bottom))
-            .overlay(LinearGradient(stops: [.init(color: p.sheen, location: 0), .init(color: .clear, location: 0.32)], startPoint: .top, endPoint: .bottom))
-    }
-}
-
-/// The glass's edge: a hairline all round, brighter along the top where the light catches it.
-struct PanelRim: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        let p = Palette.resolve(scheme)
-        RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
-            .strokeBorder(LinearGradient(stops: [.init(color: p.rimTop, location: 0), .init(color: p.rim, location: 0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            .allowsHitTesting(false)
-    }
-}
-
-/// A control from the design: `#293039`, 6 pt corners, the faintest shadow; raised with the active-tab gradient
+/// A control from the design: a thin lift off the ground, 6 pt corners, the faintest shadow; raised with the active-tab gradient
 /// while hovered.
 struct ControlSurface: ViewModifier {
     var hovering: Bool
@@ -389,6 +362,7 @@ struct SegmentedWell<Value: Hashable>: View {
                             if selected {
                                 RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                                     .fill(LinearGradient(colors: [p.controlTop, p.control], startPoint: .top, endPoint: .bottom))
+                                    .background(p.page, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
                                     .overlay(RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
                                         .strokeBorder(LinearGradient(colors: [.white.opacity(0.12), .clear], startPoint: .top, endPoint: .bottom), lineWidth: 1))
                                     .shadow(color: .black.opacity(0.45), radius: 3, y: 2)
@@ -397,6 +371,7 @@ struct SegmentedWell<Value: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(2)
@@ -420,6 +395,8 @@ struct SelectEntry {
 struct SelectMenu: View {
     var title: String
     var entries: [SelectEntry]
+    /// What VoiceOver calls the menu, when its title is only the current value.
+    var label: String?
 
     @Environment(\.colorScheme) private var scheme
     @State private var hovering = false
@@ -443,6 +420,8 @@ struct SelectMenu: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label ?? title)
+        .accessibilityValue(label == nil ? "" : title)
         .fixedSize()
         .onHover { hovering = $0 }
         .background(MenuPresenter(entries: entries, presentations: presentations))
@@ -527,6 +506,15 @@ enum Relative {
         f.locale = .current
         let sameDay = Calendar.current.isDateInToday(date)
         f.setLocalizedDateFormatFromTemplate(sameDay ? "jmm" : "EEE jmm")
+        return f.string(from: date)
+    }
+
+    /// The exact time, for a tooltip: "Thu 8:00 AM", with the date once the weekday alone would be ambiguous.
+    static func exact(_ date: Date, from now: Date = .now) -> String {
+        guard date.timeIntervalSince(now) > 6 * 86400 else { return clock(date) }
+        let f = DateFormatter()
+        f.locale = .current
+        f.setLocalizedDateFormatFromTemplate("EEE MMM d jmm")
         return f.string(from: date)
     }
 

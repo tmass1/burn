@@ -47,6 +47,11 @@ enum PlanPricing {
         }
     }
 
+    /// "About $270 a month", for all plans together.
+    static func totalLabel(_ sum: Double) -> String {
+        "About " + label(sum).replacingOccurrences(of: "/mo", with: " a month")
+    }
+
     /// "$100/mo", "$22.80/mo".
     static func label(_ cost: Double) -> String {
         (cost == cost.rounded() ? String(format: "$%.0f", cost) : String(format: "$%.2f", cost)) + "/mo"

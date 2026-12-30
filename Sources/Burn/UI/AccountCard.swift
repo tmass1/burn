@@ -3,8 +3,10 @@ import SwiftUI
 
 /// One account, as a section of the forecast. The first line says who, and gives the verdict on the right: it lasts,
 /// it runs out in so long, it's idle. Each line under it is one window: solid to what is used now, hatched on to where
-/// the current pace lands by the reset, then both numbers and the reset. The columns of every account line up, so the
-/// panel reads as a table; hatching that reaches the end of its track means that window won't last.
+/// the current pace lands by the reset, then both numbers and the time left. The columns of every account line up, so
+/// the panel reads as a table; hatching that reaches the end of its track means that window won't last.
+///
+/// An account that isn't being used folds to its first line (`AccountFold`). Clicking that line opens or closes it.
 struct AccountCard: View {
     var snapshot: AccountSnapshot
     /// Rate and run-out per window id, from the store; empty for stale cards.
@@ -13,16 +15,14 @@ struct AccountCard: View {
     @Environment(\.colorScheme) private var scheme
     /// When this account arrives, in the side tab.
     @Environment(\.panelEntrance) private var entrance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
     /// A one-line reply to a row action ("Copied claude-atlas…"), in the subtitle's place for a moment.
     @State private var notice: String?
     private var p: Palette { .resolve(scheme) }
     private var settings: Preferences { Preferences.shared }
 
-    /// The pooled windows first (session, daily, weekly), then model caps that have started to fill.
-    private var bars: [UsageWindow] {
-        snapshot.windows.filter { $0.kind.isPooled || ($0.kind == .model && $0.isNotable) }
-    }
+    private var bars: [UsageWindow] { AccountFold.shownWindows(of: snapshot) }
     /// Spend and credits have no meaningful bar; they get a line of words, only when they say something.
     private var notes: [String] {
         var out: [String] = []
@@ -33,58 +33,33 @@ struct AccountCard: View {
         return out
     }
 
-    /// The verdict, from the pooled windows — the ones the alerts and the menu bar go by.
-    private enum Outlook {
-        /// The soonest of them runs out before its reset.
-        case runsOut(UsageWindow, at: Date)
-        /// It lasts, but lands within a few points of the limit — inside the pace margin, too close to call it plenty.
-        case close(UsageWindow)
-        case lasts
-        /// Nothing used and nothing burning.
-        case idle
-        /// Too soon after launch or a reset to say.
-        case unknown
-    }
-
-    private var outlook: Outlook {
-        let pooled = snapshot.windows.filter(\.kind.isPooled)
-        let known = pooled.compactMap { w in paces[w.id].map { (window: w, pace: $0) } }
-        if let soonest = known.filter({ $0.pace.verdict == .fast && $0.pace.runOut != nil }).min(by: { $0.pace.runOut! < $1.pace.runOut! }) {
-            return .runsOut(soonest.window, at: soonest.pace.runOut!)
-        }
-        if let tight = known.first(where: { ($0.pace.forecast(for: $0.window) ?? 0) >= 95 }) { return .close(tight.window) }
-        if pooled.allSatisfy({ $0.usedPercent < 0.5 }), known.allSatisfy({ $0.pace.rate == 0 }) { return .idle }
-        if known.contains(where: { $0.pace.verdict == .onPace || $0.pace.verdict == .stalled }) { return .lasts }
-        return .unknown
+    /// The room around the first line. It's part of the click target, so a folded account is one tall button.
+    private struct LineInsets {
+        var top: CGFloat
+        var bottom: CGFloat
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            VStack(alignment: .leading, spacing: 5) {
-                header(now: context.date)
-                if !bars.isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        ForEach(Array(bars.enumerated()), id: \.element.id) { index, window in
-                            // Each line keeps its own time, so every window and model arrives on its own.
-                            barRow(window, now: context.date, line: entrance.after(PanelEntrance.Timing.line(index)))
-                                .environment(\.panelEntrance, entrance.after(PanelEntrance.Timing.line(index)))
-                        }
-                        if !notes.isEmpty {
-                            Text(notes.joined(separator: " · "))
-                                .font(.system(size: 11).monospacedDigit())
-                                .foregroundStyle(p.muted)
-                                .lineLimit(1)
-                                .entrance(after: PanelEntrance.Timing.line(bars.count), slide: 8)
-                        }
-                    }
-                    .opacity(snapshot.isStale ? 0.55 : 1)
+            let now = context.date
+            let quiet = AccountFold.isQuiet(snapshot, paces: paces, now: now)
+            let isOpen = bars.isEmpty || FoldMemory.shared.isOpen(snapshot.id, quiet: quiet)
+            let showsBars = isOpen && !bars.isEmpty
+            let edge: CGFloat = isOpen ? 15 : 13
+            VStack(alignment: .leading, spacing: 0) {
+                // A little extra under the name when bars follow it.
+                header(now: now, quiet: quiet, isOpen: isOpen,
+                       insets: LineInsets(top: edge, bottom: showsBars ? 11 : problemNeedsLine ? 8 : edge))
+                if showsBars {
+                    barRows(now: now)
+                        .padding(.bottom, problemNeedsLine ? 8 : edge)
                 }
-                if let problem = snapshot.problem {
-                    problemLine(problem, standalone: bars.isEmpty)
+                if problemNeedsLine, let problem = snapshot.problem {
+                    problemRow(problem)
+                        .padding(.bottom, edge)
                         .entrance(after: PanelEntrance.Timing.line(bars.count), slide: 8)
                 }
             }
-            .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .top) { Rectangle().fill(p.divider).frame(height: 1).drawnFromEdge() }
             .contentShape(Rectangle())
@@ -92,73 +67,166 @@ struct AccountCard: View {
         }
     }
 
+    private func barRows(now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(bars.enumerated()), id: \.element.id) { index, window in
+                // Each line keeps its own time, so every window and model arrives on its own.
+                barRow(window, now: now, line: entrance.after(PanelEntrance.Timing.line(index)))
+                    .environment(\.panelEntrance, entrance.after(PanelEntrance.Timing.line(index)))
+            }
+            if !notes.isEmpty {
+                Text(notes.joined(separator: " · "))
+                    .font(.system(size: 11).monospacedDigit())
+                    .foregroundStyle(p.muted)
+                    .lineLimit(1)
+                    .entrance(after: PanelEntrance.Timing.line(bars.count), slide: 8)
+            }
+        }
+        .opacity(snapshot.isStale ? 0.55 : 1)
+    }
+
     // MARK: - Header
 
-    private func header(now: Date) -> some View {
-        HStack(spacing: 7) {
+    /// The line itself, and beside it the fix when there is one. The fix is a button of its own, so it stays outside
+    /// the one that folds the account.
+    private func header(now: Date, quiet: Bool, isOpen: Bool, insets: LineInsets) -> some View {
+        HStack(spacing: 0) {
+            Group {
+                if bars.isEmpty {
+                    headerLine(now: now, isOpen: isOpen, canFold: false, insets: insets)
+                } else {
+                    Button { FoldMemory.shared.toggle(snapshot.id, quiet: quiet) } label: {
+                        headerLine(now: now, isOpen: isOpen, canFold: true, insets: insets)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(spokenLine(now: now, isOpen: isOpen))
+                    .accessibilityValue(isOpen ? "Open" : "Folded")
+                    .accessibilityHint(isOpen ? "Folds this account to one line" : "Shows this account's windows")
+                }
+            }
+            .help(headerHelp(now: now, isOpen: isOpen))
+            // The row's menu floats over the end of the line on hover, so it costs the subtitle no room the rest of the
+            // time. It sits on top of the fold button, never on the fix.
+            .overlay(alignment: .trailing) {
+                rowMenu
+                    .background(p.ground.opacity(0.92), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+                    .padding(.top, insets.top)
+                    .padding(.bottom, insets.bottom)
+                    .opacity(hovering ? 1 : 0)
+                    .allowsHitTesting(hovering)
+            }
+            if let problem = snapshot.problem, hasFix(problem), !fixNeedsRoom(problem) {
+                ProblemFix(problem: problem)
+                    .help("\(problem.title). \(problem.hint)")
+                    .padding(.leading, 8)
+                    .padding(.top, insets.top)
+                    .padding(.bottom, insets.bottom)
+                    .entrance(after: 0.3, scale: 0.92, anchor: .trailing)
+            }
+        }
+    }
+
+    private func headerLine(now: Date, isOpen: Bool, canFold: Bool, insets: LineInsets) -> some View {
+        HStack(spacing: 9) {
             ProviderTile(provider: snapshot.providerID, size: 18)
                 .entrance(scale: 0.55, curve: .pop)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
                 Text(settings.label(for: snapshot))
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(p.ink)
                     .lineLimit(1)
                     .layoutPriority(1)
                     .entrance(after: 0.03, slide: 10)
-                Text(notice ?? subtitleLine)
-                    .font(.system(size: 11))
+                let subtitles = subtitles(now: now, isOpen: isOpen)
+                if let shortest = subtitles.last {
+                    // The fullest wording that fits whole. Only the shortest one is ever cut off, before the name gives
+                    // up any room, and it goes too once there'd be only a letter or two left.
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(subtitles, id: \.self) { Text($0).lineLimit(1) }
+                        Text(shortest)
+                            .lineLimit(1)
+                            .frame(idealWidth: 24, alignment: .leading)
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(p.muted)
-                    .lineLimit(1)
                     .entrance(after: 0.09, slide: 6)
+                }
+            }
+            if canFold {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(p.muted)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .opacity(isOpen || hovering ? 0.8 : 0)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isOpen)
+                    .animation(.easeOut(duration: 0.15), value: hovering)
+                    .entrance(after: 0.09)
             }
             if let surge {
                 SurgeChip(text: surge.text, help: surge.help)
+                    .fixedSize()
                     .entrance(after: 0.2, scale: 0.85, curve: .pop)
             }
-            Spacer(minLength: 8)
-            Group {
-                if bars.isEmpty, let problem = snapshot.problem {
-                    ProblemFix(problem: problem)
-                } else if snapshot.isStale {
-                    StaleBadge(since: snapshot.fetchedAt)
-                } else {
-                    verdict(now: now)
-                }
+            Spacer(minLength: 0)
+            if snapshot.problem == nil, !snapshot.isStale {
+                verdict(now: now)
+                    // Last, once the bars have had their say. The flame inside reads the later time too.
+                    .environment(\.panelEntrance, entrance.after(0.3))
+                    .entrance(after: 0.3, scale: 0.92, anchor: .trailing)
             }
-            // Last, once the bars have had their say. The flame inside reads the later time too.
-            .environment(\.panelEntrance, entrance.after(0.3))
-            .entrance(after: 0.3, scale: 0.92, anchor: .trailing)
         }
         .frame(minHeight: 18)
-        .help(snapshot.identity ?? "")
-        // The row's menu floats over the trailing edge on hover, so it costs the subtitle no room the rest of the time.
-        .overlay(alignment: .trailing) {
-            rowMenu
-                .background(p.ground.opacity(0.92), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
-                .opacity(hovering ? 1 : 0)
-        }
+        .padding(.top, insets.top)
+        .padding(.bottom, insets.bottom)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
     private func verdict(now: Date) -> some View {
-        switch outlook {
-        case let .runsOut(window, at):
-            VerdictLabel(symbol: "flame.fill", text: "out in \(Relative.countdown(to: at, from: now))", color: p.textCritical)
-                .help("At this pace the \(window.title.lowercased()) runs out \(Relative.clock(at))" + (window.resetsAt.map { ", before it resets \(Relative.clock($0))" } ?? ""))
-        case let .close(window):
-            VerdictLabel(symbol: "hourglass", text: "just lasts", color: p.textWarning)
-                .help("At this pace the \(window.title.lowercased()) reaches its limit right around the reset")
+        let verdict = AccountVerdict(windows: bars, paces: paces, now: now)
+        let text = verdict.text(now: now) ?? ""
+        switch verdict {
+        case let .out(window), let .runsOut(window, _):
+            VerdictLabel(symbol: "flame.fill", text: text, color: p.textCritical)
+                .help(verdictHelp(window, now: now))
+        case let .close(window), let .high(window):
+            VerdictLabel(symbol: "hourglass", text: text, color: p.textWarning)
+                .help(verdictHelp(window, now: now))
         case .lasts:
-            VerdictLabel(symbol: "checkmark", text: "lasts", color: p.markFine)
+            VerdictLabel(symbol: "checkmark", text: text, color: p.textFine)
                 .help("At this pace every window lasts until its reset")
         case .idle:
-            Text("idle")
+            Text(text)
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(p.muted)
+                .fixedSize()
                 .help("Nothing used this period")
         case .unknown:
             EmptyView()
         }
+    }
+
+    private func verdictHelp(_ window: UsageWindow, now: Date) -> String {
+        "\(window.title): \(WindowOutlook.sentence(for: window, pace: paces[window.id], now: now))"
+    }
+
+    /// Who's signed in, and whatever folding (or the week-old bars) leaves unsaid.
+    private func headerHelp(now: Date, isOpen: Bool) -> String {
+        var parts = [snapshot.identity ?? "", subtitleLine]
+        if !isOpen { parts += notes }
+        if isOpen, snapshot.isStale { parts.append("last read \(Relative.ago(snapshot.fetchedAt, from: now))") }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func spokenLine(now: Date, isOpen: Bool) -> String {
+        let name = settings.label(for: snapshot), provider = snapshot.providerID.displayName
+        var parts = [name]
+        if !name.localizedCaseInsensitiveContains(provider) { parts.append(provider) }
+        if isOpen { parts.append(subtitleLine) }
+        if !isOpen || snapshot.isStale, let summary = AccountFold.summary(of: snapshot, now: now) { parts.append(summary) }
+        if snapshot.problem == nil, !snapshot.isStale, let verdict = AccountVerdict(windows: bars, paces: paces, now: now).text(now: now) { parts.append(verdict) }
+        return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// What to do with this account, on hover: open it where it lives, or hide the row.
@@ -197,27 +265,36 @@ struct AccountCard: View {
         Task { try? await Task.sleep(for: .seconds(4)); if notice == message { notice = nil } }
     }
 
+    /// What the first line can say after the name, fullest first.
+    private func subtitles(now: Date, isOpen: Bool) -> [String] {
+        if let notice { return [notice] }
+        if isOpen { return AccountFold.planLines(plan: snapshot.subtitle, price: price) }
+        return AccountFold.summary(of: snapshot, now: now).map { [$0] } ?? []
+    }
+
+    private var price: String? {
+        settings.monthlyCost(for: snapshot).flatMap { $0 > 0 ? PlanPricing.label($0) : nil }
+    }
+
     /// The plan and what it costs. The tile beside the name already says which provider this is.
     private var subtitleLine: String {
-        var parts: [String] = []
-        if !snapshot.subtitle.isEmpty { parts.append(snapshot.subtitle) }
-        if let cost = settings.monthlyCost(for: snapshot), cost > 0 { parts.append(PlanPricing.label(cost)) }
-        return parts.joined(separator: " · ")
+        AccountFold.planLines(plan: snapshot.subtitle, price: price).first ?? ""
     }
 
     // MARK: - Bars
 
     private func barRow(_ w: UsageWindow, now: Date, line: PanelEntrance) -> some View {
-        let pace = paces[w.id]
-        let forecast = snapshot.isStale ? nil : pace?.forecast(for: w, now: now)
+        let pace = snapshot.isStale ? nil : paces[w.id]
+        let outlook = WindowOutlook(w, pace: pace, now: now)
+        let forecast = pace?.forecast(for: w, now: now)
         return HStack(spacing: 8) {
             FieldLabel(text: w.title)
                 .frame(width: 52, alignment: .leading)
                 .help(w.title)
                 .entrance(slide: 8)
-            ForecastBar(usedPercent: w.usedPercent, forecast: forecast, stale: snapshot.isStale)
+            ForecastBar(usedPercent: w.usedPercent, forecast: forecast, tone: snapshot.isStale ? .stale : outlook.tone)
                 .entrance()
-            numbers(w, forecast: forecast, line: line)
+            numbers(w, outlook: outlook, forecast: forecast, line: line)
                 .frame(width: 62, alignment: .trailing)
             Text(resetText(w, now: now))
                 .font(.system(size: 11).monospacedDigit())
@@ -227,18 +304,21 @@ struct AccountCard: View {
                 .entrance(after: 0.14)
         }
         .frame(height: 14)
-        .help(paceHelp(w, pace: pace, now: now))
+        .contentShape(Rectangle())
+        .help(WindowOutlook.sentence(for: w, pace: pace, staleSince: snapshot.isStale ? snapshot.fetchedAt : nil, now: now))
     }
 
     /// "18 → 21": used now, then where it lands by the reset — "out" when it gets there first, a dash until there
     /// is a pace to go on.
-    private func numbers(_ w: UsageWindow, forecast: Double?, line: PanelEntrance) -> some View {
-        let landing: Text = switch forecast {
-        case let f? where f > 100: Text("out").foregroundStyle(p.textCritical).fontWeight(.semibold)
-        case let f?: Text("\(Int(f.rounded()))").foregroundStyle(p.muted)
-        case nil: Text("–").foregroundStyle(p.muted.opacity(0.6))
+    private func numbers(_ w: UsageWindow, outlook: WindowOutlook, forecast: Double?, line: PanelEntrance) -> some View {
+        let runsOut = !snapshot.isStale && outlook.tone == .critical
+        let landing: Text = if runsOut {
+            Text("out").foregroundStyle(p.textCritical).fontWeight(.semibold)
+        } else if let forecast {
+            Text("\(Int(forecast.rounded()))").foregroundStyle(p.muted)
+        } else {
+            Text("–").foregroundStyle(p.muted.opacity(0.6))
         }
-        let runsOut = (forecast ?? 0) > 100
         return HStack(spacing: 3) {
             // Counts up in step with the solid bar: the same start, the same curve.
             CountUp(value: !line.isStaged || line.isIn ? w.usedPercent : 0)
@@ -253,28 +333,6 @@ struct AccountCard: View {
         }
         .font(.system(size: 11, weight: .medium, design: .monospaced))
         .lineLimit(1)
-    }
-
-    /// The reset time, and what the recent rate says about it.
-    private func paceHelp(_ w: UsageWindow, pace: Pace?, now: Date) -> String {
-        var parts: [String] = []
-        if let reset = w.resetsAt { parts.append("Resets \(Relative.clock(reset))") }
-        if let pace {
-            switch pace.verdict {
-            case .early: break
-            case .stalled: parts.append("nothing used lately")
-            case .onPace: parts.append("\(pace.rateText) — lasts until the reset at this pace")
-            case .fast:
-                if let runOut = pace.runOut, let shortfall = pace.shortfall {
-                    parts.append("at \(pace.rateText) it runs out \(Relative.clock(runOut)), \(Relative.countdown(to: now.addingTimeInterval(shortfall), from: now)) before it resets")
-                }
-            }
-            if let expected = pace.expectedNow { parts.append("even pace would be \(Int(expected.rounded())) %") }
-            if let multiple = pace.multiple, let typical = pace.typical, pace.verdict != .early, pace.verdict != .stalled {
-                parts.append("\(Baseline.multipleText(multiple)) your usual \(Pace(rate: typical, runOut: nil, expectedNow: nil, verdict: .onPace, shortfall: nil).rateText)")
-            }
-        }
-        return parts.joined(separator: " · ")
     }
 
     /// The account's strongest surge, if any: a window at the user's multiple of its typical busy hour, or a model
@@ -296,25 +354,42 @@ struct AccountCard: View {
         return best.map { ("\(Baseline.multipleText($0.multiple)) usual", $0.help) }
     }
 
-    /// A countdown while it is today, a weekday and hour within the week, a date beyond that — short enough to share
-    /// one column. The tooltip has the exact time.
+    /// Always a countdown, so one column holds them all. The tooltip has the exact time. Old numbers whose window has
+    /// since reset say nothing here: "resetting" would be a promise.
     private func resetText(_ w: UsageWindow, now: Date) -> String {
-        guard let reset = w.resetsAt else { return "—" }
-        if reset <= now { return "resetting" }
-        let remaining = reset.timeIntervalSince(now)
-        if remaining < 20 * 3600 { return Relative.countdown(to: reset, from: now) }
-        if remaining < 6 * 86400 { return Relative.hour(reset) }
-        return Relative.day(reset)
+        guard let reset = w.resetsAt else { return snapshot.isStale ? "" : "—" }
+        if reset <= now { return snapshot.isStale ? "" : "resetting" }
+        return Relative.countdown(to: reset, from: now)
     }
 
     // MARK: - Problem states
 
-    /// Under the bars when the numbers are stale; the whole story when there are no numbers at all.
-    private func problemLine(_ problem: AccountProblem, standalone: Bool) -> some View {
-        (Text(problem.title).foregroundStyle(p.ink) + Text(standalone ? " — " : ". ").foregroundStyle(p.muted) + Text(problem.hint).foregroundStyle(p.muted))
-            .font(.system(size: 11.5))
-            .lineLimit(standalone ? 3 : 2)
-            .fixedSize(horizontal: false, vertical: true)
+    /// Whether the problem gets a line under the account, folded or not. A plain sign-out with old numbers doesn't: the
+    /// button on its first line says it all, and its tooltip has the words. Anything longer, anything that isn't a
+    /// sign-in, and a sign-in that's under way or failed does.
+    private var problemNeedsLine: Bool {
+        guard let problem = snapshot.problem else { return false }
+        return bars.isEmpty || problem.kind != .signedOut || !hasFix(problem) || fixNeedsRoom(problem) || problem.hint.count > 70
+    }
+
+    private func hasFix(_ problem: AccountProblem) -> Bool { problem.action != nil || problem.command != nil }
+
+    /// A command to copy, the authentication code field, "Finish in your browser…" and a failed attempt are too wide
+    /// for the first line, so they go under the words.
+    private func fixNeedsRoom(_ problem: AccountProblem) -> Bool {
+        guard let action = problem.action else { return hasFix(problem) }
+        guard case let .signIn(target) = action else { return false }
+        return SignIn.shared.isRunning(target) || SignIn.shared.failure(for: target) != nil
+    }
+
+    private func problemRow(_ problem: AccountProblem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            (Text(problem.title).foregroundStyle(p.ink) + Text(". ").foregroundStyle(p.muted) + Text(problem.hint).foregroundStyle(p.muted))
+                .font(.system(size: 11.5))
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
+            if fixNeedsRoom(problem) { ProblemFix(problem: problem) }
+        }
     }
 }
 
@@ -508,6 +583,8 @@ struct SurgeChip: View {
 
 struct StaleBadge: View {
     var since: Date
+    /// Passed in from the card's timeline: with only `since`, which never changes, SwiftUI would keep the first age it drew.
+    var now: Date
 
     @Environment(\.colorScheme) private var scheme
 
@@ -515,7 +592,7 @@ struct StaleBadge: View {
         let p = Palette.resolve(scheme)
         HStack(spacing: 4) {
             Circle().fill(p.markWarning).frame(width: 5, height: 5)
-            Text("Stale · \(Relative.ago(since))")
+            Text("Stale · \(Relative.ago(since, from: now))")
                 .font(.system(size: 11, weight: .bold).monospacedDigit())
                 .foregroundStyle(p.badgeText)
         }
@@ -546,6 +623,8 @@ struct CommandPill: View {
                 Text(command)
                     .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(p.ink)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                 Image(systemName: copied ? "checkmark" : "doc.on.doc")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(p.muted)
@@ -556,6 +635,6 @@ struct CommandPill: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(copied ? "Copied" : "Copy command")
+        .help(copied ? "Copied" : "Copy command: \(command)")
     }
 }
