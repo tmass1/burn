@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Sizes and timings from the design, in points and seconds.
 enum SideTabMetrics {
-    static let tabSize = CGSize(width: 14, height: 56)
+    /// Wide enough for the ring, with 4 pt either side.
+    static let tabSize = CGSize(width: 26, height: 56)
     static let tabCenterFromTop: CGFloat = 148
     static let fillet: CGFloat = 7
     static let peekHeight: CGFloat = 44
@@ -13,13 +14,7 @@ enum SideTabMetrics {
     static let panelFillet: CGFloat = panelGapBelowMenuBar
     /// Room around the panel for its shadow and the glow.
     static let glowRoom: CGFloat = 40
-    /// The glass: a very thin rim where it bends what's behind it, and a dark frosted middle under the numbers. The
-    /// middle's darkness is what keeps the small grey text at 4.5:1 or better even over a white page; it was measured,
-    /// so check it again before lightening it.
-    static let glassMiddleDim: Double = 0.76
-    static let glassRimDim: Double = 0.6
-    static let glassCornerRadius: CGFloat = 26
-    /// How far the glass runs past the screen's edge, so its rounded corners on that side are out of sight.
+    /// How far the glass runs past the screen's edge, so its own edge on that side is out of sight.
     static let glassBleed: CGFloat = 40
     /// A review pin lets go by itself after this long, so it can't leave the panel stuck open.
     static let pinLimit: TimeInterval = 20
@@ -89,6 +84,8 @@ final class SideTabModel {
 final class SideTabPanel: NSPanel {
     var onMouseDown: (() -> Void)?
     var onCancel: (() -> Void)?
+    /// A right-click anywhere but in a text box, which has a menu of its own.
+    var onRightClick: (() -> Void)?
     private var textBoxClicked = false
 
     override var canBecomeKey: Bool { textBoxClicked }
@@ -99,15 +96,22 @@ final class SideTabPanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown {
             onMouseDown?()
-            if let content = contentView, let frame = content.superview {
-                let hit = content.hitTest(frame.convert(event.locationInWindow, from: nil))
-                if hit is NSText || hit is NSTextField {
-                    textBoxClicked = true
-                    makeKey()
-                }
+            if isOnTextBox(event) {
+                textBoxClicked = true
+                makeKey()
             }
         }
+        if event.isMenuClick, !isOnTextBox(event) {
+            onRightClick?()
+            return
+        }
         super.sendEvent(event)
+    }
+
+    private func isOnTextBox(_ event: NSEvent) -> Bool {
+        guard let content = contentView, let frame = content.superview else { return false }
+        let hit = content.hitTest(frame.convert(event.locationInWindow, from: nil))
+        return hit is NSText || hit is NSTextField
     }
 
     override func resignKey() {
@@ -132,11 +136,63 @@ final class SideTabHost: NSHostingView<SideTabRoot> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+private extension NSEvent {
+    /// A right-click, or its stand-in, a click with Control held.
+    var isMenuClick: Bool { type == .rightMouseDown || type == .leftMouseDown && modifierFlags.contains(.control) }
+}
+
+/// Takes the clicks on the resting tab. The tab's own window is far larger than the tab, and has to let clicks through
+/// to the apps under it, so this one is exactly the tab's size. It draws nothing.
+final class SideTabClicks: NSPanel {
+    init(frame: NSRect, onClick: @escaping () -> Void, onRightClick: @escaping () -> Void, onMove: @escaping () -> Void) {
+        super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        level = .statusBar
+        isMovable = false
+        hidesOnDeactivate = false
+        animationBehavior = .none
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // Said outright, macOS sends it the clicks even though it is see-through.
+        ignoresMouseEvents = false
+        contentView = Target(onClick: onClick, onRightClick: onRightClick, onMove: onMove)
+        setFrame(frame, display: false)
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    private final class Target: NSView {
+        let onClick: () -> Void, onRightClick: () -> Void, onMove: () -> Void
+
+        init(onClick: @escaping () -> Void, onRightClick: @escaping () -> Void, onMove: @escaping () -> Void) {
+            self.onClick = onClick
+            self.onRightClick = onRightClick
+            self.onMove = onMove
+            super.init(frame: .zero)
+            // The shared pointer watch can't see moves that land on this window.
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { event.isMenuClick ? onRightClick() : onClick() }
+        override func rightMouseDown(with event: NSEvent) { onRightClick() }
+        override func mouseEntered(with event: NSEvent) { onMove() }
+        override func mouseMoved(with event: NSEvent) { onMove() }
+        override func mouseExited(with event: NSEvent) { onMove() }
+    }
+}
+
 /// One tab on one display: a transparent window pinned to the edge that ignores the mouse until it opens.
 @MainActor
 final class SideTabController {
     let model: SideTabModel
     let panel: SideTabPanel
+    private(set) var clicks: SideTabClicks!
     private let screenFrame: NSRect
     private let edge: SideTabEdge
     private let onOpen: () -> Void
@@ -186,6 +242,19 @@ final class SideTabController {
 
         panel.onMouseDown = { [weak self] in self?.clicksSinceOpen += 1 }
         panel.onCancel = { [weak self] in self?.close(because: "escape") }
+        panel.onRightClick = { [weak self] in
+            // The open window is as tall as the screen; only the panel in it has a menu.
+            guard let self, self.panelZone.insetBy(dx: SideTabMetrics.panelReach, dy: SideTabMetrics.panelReach).contains(NSEvent.mouseLocation) else { return }
+            self.showMenu()
+        }
+        clicks = SideTabClicks(frame: tabFrame,
+                               onClick: { [weak self] in
+                                   self?.cancelPending()
+                                   self?.open()
+                               },
+                               onRightClick: { [weak self] in self?.showMenu() },
+                               onMove: { [weak self] in self?.pointerMoved(to: NSEvent.mouseLocation) })
+        clicks.orderFrontRegardless()
         watchMenusAndKeyboard()
     }
 
@@ -196,9 +265,17 @@ final class SideTabController {
         observers.forEach(NotificationCenter.default.removeObserver)
         panel.releaseKeyboard()
         panel.orderOut(nil)
+        clicks.orderOut(nil)
     }
 
     // MARK: Where the pointer counts
+
+    /// The resting tab itself, on the screen.
+    private var tabFrame: NSRect {
+        let size = SideTabMetrics.tabSize
+        return NSRect(x: edge == .left ? screenFrame.minX : screenFrame.maxX - size.width,
+                      y: screenFrame.maxY - SideTabMetrics.tabCenterFromTop - size.height / 2, width: size.width, height: size.height)
+    }
 
     private var tabZone: NSRect {
         let size = SideTabMetrics.tabSize
@@ -239,7 +316,8 @@ final class SideTabController {
         pointerOnTab = true
 
         // Dragging a scroll bar or a file past the tab shouldn't open it.
-        if NSEvent.pressedMouseButtons != 0 {
+        // Nor should pointing at it while a menu is up.
+        if NSEvent.pressedMouseButtons != 0 || menuIsOpen {
             cancelPending()
         } else if pending == nil {
             schedule(after: SideTabMetrics.restTime) { [weak self] in self?.open() }
@@ -283,6 +361,7 @@ final class SideTabController {
         openedAt = .now
         clicksSinceOpen = 0
         panel.ignoresMouseEvents = false
+        clicks.orderOut(nil)
         model.mode = .open
         Log.write("side tab: opened on the \(edge.rawValue) edge")
     }
@@ -297,7 +376,17 @@ final class SideTabController {
         Log.write("side tab: closed (\(reason)) after \(String(format: "%.1f", seconds))s, \(clicksSinceOpen) clicks")
         panel.releaseKeyboard()
         panel.ignoresMouseEvents = true
+        clicks.orderFrontRegardless()
         model.mode = .rest
+    }
+
+    /// The menu bar icon's menu, at the pointer. The tab stays as it is, at rest or open, while the menu is up.
+    private func showMenu() {
+        cancelPending()
+        Log.write("side tab: menu")
+        BurnMenu.shared.make().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        // The pointer may have left with the menu.
+        pointerMoved(to: NSEvent.mouseLocation)
     }
 
     /// Slides out to say which account is running out, then tucks back to the glow.
@@ -320,7 +409,7 @@ final class SideTabController {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.isOpen else { return }
+                guard let self else { return }
                 self.menuIsOpen = true
                 self.cancelPending()
             }
@@ -528,100 +617,21 @@ struct SideTabShape: Shape {
     }
 }
 
-/// Liquid Glass that really bends what's behind the window. Only the system can do this, because an app isn't allowed
-/// to read the screen behind it. The public styles mostly frost a surface this large, so this asks for one of AppKit's
-/// unpublished variants, which refracts. It's a private setting: if a macOS update removes it, the view stays on the
-/// public clear style, and the frosted middle still keeps the text readable. Decide about this before any release.
-@available(macOS 26, *)
-private struct RefractingGlass: NSViewRepresentable {
-    private static let refractingVariant = 11
-
-    func makeNSView(context: Context) -> NSGlassEffectView {
-        let view = NSGlassEffectView()
-        view.cornerRadius = SideTabMetrics.glassCornerRadius
-        view.style = .clear
-        if view.responds(to: NSSelectorFromString("set_variant:")) {
-            view.setValue(NSNumber(value: Self.refractingVariant), forKey: "_variant")
-        }
-        return view
-    }
-
-    func updateNSView(_ view: NSGlassEffectView, context: Context) {}
-}
-
-/// What gives the glass its outline, whatever is behind it. Over a bright page the dark line and the shadow do the
-/// work; over a dark desktop the light line does, brightest along the top and bottom, where a pane of glass catches
-/// the light.
-private struct SideTabGlassEdge: View {
+/// The tab's ground, in every state: the glass the panel and Settings use, cut to the tab's curves, so nothing changes
+/// colour as one state grows into the next. Older versions of macOS get the same colour, solid.
+struct SideTabGround: View {
     var radius: CGFloat
     var fillet: CGFloat
     var onLeft: Bool
 
     var body: some View {
-        let shape = SideTabShape(radius: radius, fillet: fillet, onLeft: onLeft)
-        ZStack {
-            // Cut away inside the shape, so the shadow can't show through the glass.
-            shape.fill(.black)
-                .shadow(color: .black.opacity(0.42), radius: 18, y: 7)
-                .mask {
-                    ZStack {
-                        Rectangle().padding(-SideTabMetrics.glowRoom)
-                        shape.blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
-                }
-            SideTabShape(radius: radius, fillet: fillet, onLeft: onLeft, inset: 0.5)
-                .stroke(.black.opacity(0.45), lineWidth: 1)
-            SideTabShape(radius: radius, fillet: fillet, onLeft: onLeft, inset: 1.5)
-                .stroke(
-                    LinearGradient(stops: [
-                        .init(color: .white.opacity(0.8), location: 0),
-                        .init(color: .white.opacity(0.32), location: 0.14),
-                        .init(color: .white.opacity(0.32), location: 0.82),
-                        .init(color: .white.opacity(0.5), location: 1),
-                    ], startPoint: .top, endPoint: .bottom),
-                    lineWidth: 1
-                )
-        }
-    }
-}
-
-/// The open panel's ground: a very thin, refracting rim around a dark frosted middle, so the numbers stay readable over
-/// anything. Older versions of macOS keep the black.
-struct SideTabGlass: View {
-    var size: CGSize
-    var radius: CGFloat
-    var fillet: CGFloat
-    var onLeft: Bool
-    var isOpen: Bool
-
-    static var isAvailable: Bool {
-        if #available(macOS 26, *) { true } else { false }
-    }
-
-    var body: some View {
-        if #available(macOS 26, *) {
-            let shape = SideTabShape(radius: radius, fillet: fillet, onLeft: onLeft)
-            ZStack {
-                ZStack {
-                    // Negative padding, so the overhang doesn't count towards this view's size. If it did, the black
-                    // tab beside it would widen to match and its curves would end up off the screen.
-                    RefractingGlass()
-                        .padding(onLeft ? .leading : .trailing, -SideTabMetrics.glassBleed)
-                    shape.fill(.black.opacity(SideTabMetrics.glassRimDim))
-                    ZStack {
-                        Color.clear.glassEffect(.regular, in: Rectangle())
-                        Color.black.opacity(SideTabMetrics.glassMiddleDim)
-                    }
-                    // Runs almost to the outline, leaving only a sliver of the rim showing.
-                    .mask { SideTabShape(radius: radius, fillet: fillet, onLeft: onLeft, inset: 2).blur(radius: 2) }
-                }
-                .mask { shape }
-                SideTabGlassEdge(radius: radius, fillet: fillet, onLeft: onLeft)
-            }
-            .animation(.easeInOut(duration: 0.3)) { $0.opacity(isOpen ? 1 : 0) }
-            .allowsHitTesting(false)
-        }
+        GroundSurface(
+            outline: SideTabShape(radius: radius, fillet: fillet, onLeft: onLeft),
+            line: SideTabShape(radius: radius, fillet: fillet, onLeft: onLeft, inset: 0.5),
+            radius: radius,
+            top: fillet,
+            bleed: EdgeInsets(top: 0, leading: onLeft ? SideTabMetrics.glassBleed : 0, bottom: 0, trailing: onLeft ? 0 : SideTabMetrics.glassBleed),
+            allowsMaterial: false)
     }
 }
 
@@ -644,31 +654,28 @@ struct SideTabRoot: View {
 
     private var radius: CGFloat {
         switch model.mode {
-        case .rest: 8
+        case .rest: 10
         case .peek: 16
         case .open: SideTabMetrics.panelRadius
         }
     }
 
-    private var glow: (near: Color, far: Color, farRadius: CGFloat) {
-        let clear = (Color.clear, Color.clear, CGFloat(0))
-        guard model.mode != .open else { return (.clear, .black.opacity(0.55), 22) }
+    /// The amber or red light at rest, and the open panel's shadow.
+    private var glow: (near: Color, far: Color, farRadius: CGFloat, offset: CGSize) {
+        guard model.mode != .open else { return (.clear, .black.opacity(0.42), 18, CGSize(width: 0, height: 7)) }
+        let offset = CGSize(width: inward * 6, height: 0)
         switch model.mood {
-        case .calm: return clear
+        case .calm: return (.clear, .clear, 0, offset)
         case .close: return (Color(red: 242 / 255, green: 201 / 255, blue: 114 / 255).opacity(0.6),
-                             Color(red: 242 / 255, green: 201 / 255, blue: 114 / 255).opacity(0.3), 12)
+                             Color(red: 242 / 255, green: 201 / 255, blue: 114 / 255).opacity(0.3), 12, offset)
         case .runningOut: return (Color(red: 1, green: 70 / 255, blue: 50 / 255).opacity(0.75),
-                                  Color(red: 243 / 255, green: 33 / 255, blue: 50 / 255).opacity(0.45), 13)
+                                  Color(red: 243 / 255, green: 33 / 255, blue: 50 / 255).opacity(0.45), 13, offset)
         }
     }
 
-    /// A hairline, so the black tab can still be found on a dark desktop.
+    /// A hairline, so the resting tab can still be found on a dark desktop.
     private var rim: Color {
-        switch model.mode {
-        case .open: .white.opacity(0.08)
-        case .peek: .clear
-        case .rest: model.mood == .calm ? .white.opacity(0.16) : .clear
-        }
+        model.mode == .rest && model.mood == .calm ? .white.opacity(0.16) : .clear
     }
 
     var body: some View {
@@ -679,15 +686,23 @@ struct SideTabRoot: View {
         ZStack(alignment: onLeft ? .topLeading : .topTrailing) {
             Color.clear
             ZStack {
-                SideTabGlass(size: size, radius: radius, fillet: fillet, onLeft: onLeft, isOpen: model.mode == .open)
-                // The black tab melts away as it opens, leaving the glass that was under it.
-                shape.fill(Color.black)
-                    .overlay { shape.stroke(rim, lineWidth: 1) }
+                // Cut away inside the shape, so the glow and the shadow can't show through the glass.
+                shape.fill(.black)
                     .shadow(color: glow.near, radius: 5, x: inward * 2)
-                    .shadow(color: glow.far, radius: glow.farRadius, x: inward * 6)
-                    .animation(.easeInOut(duration: 0.3)) { $0.opacity(model.mode == .open && SideTabGlass.isAvailable ? 0 : 1) }
+                    .shadow(color: glow.far, radius: glow.farRadius, x: glow.offset.width, y: glow.offset.height)
+                    .mask {
+                        ZStack {
+                            Rectangle().padding(-SideTabMetrics.glowRoom)
+                            shape.blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
+                    }
+                SideTabGround(radius: radius, fillet: fillet, onLeft: onLeft)
+                    .overlay { shape.stroke(rim, lineWidth: 1) }
             }
+                .allowsHitTesting(false)
                 .frame(width: size.width, height: size.height + fillet * 2)
+                .overlay { restContent.frame(width: size.width, height: size.height) }
                 .overlay { peekContent.frame(width: size.width, height: size.height) }
                 .overlay { panelContent.frame(width: size.width, height: size.height) }
                 .padding(.top, model.top - fillet)
@@ -697,7 +712,7 @@ struct SideTabRoot: View {
         .animation(shellAnimation, value: model.mode)
     }
 
-    /// The real panel, at its own size, on black. It keeps its size and slides out with the tab, like a drawer, while
+    /// The real panel, at its own size, on the glass. It keeps its size and slides out with the tab, like a drawer, while
     /// each part inside arrives on its own time (see `PanelEntrance`).
     private var panelContent: some View {
         let open = model.mode == .open
@@ -717,6 +732,18 @@ struct SideTabRoot: View {
             .allowsHitTesting(open)
     }
 
+    /// The menu bar's ring. It keeps its place at the screen's edge and fades as the tab grows past it.
+    private var restContent: some View {
+        let atRest = model.mode == .rest
+        return SideTabReading(snapshot: store.headline)
+            .frame(width: SideTabMetrics.tabSize.width, height: SideTabMetrics.tabSize.height)
+            .geometryGroup()
+            .frame(width: model.size.width, height: model.size.height, alignment: onLeft ? .leading : .trailing)
+            .animation(.easeOut(duration: atRest ? 0.2 : 0.1).delay(atRest ? 0.12 : 0)) { $0.opacity(atRest ? 1 : 0) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(!atRest)
+    }
+
     @ViewBuilder
     private var peekContent: some View {
         if let peek = model.peek {
@@ -727,12 +754,12 @@ struct SideTabRoot: View {
                 HStack(spacing: 4) {
                     Image(systemName: "flame.fill")
                         .font(.system(size: 10))
-                        .foregroundStyle(Color(hex: "#FF583F"))
+                        .foregroundStyle(Palette.dark.textCritical)
                     Text(peek.time)
                 }
             }
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Color(hex: "#f3f5fa"))
+            .foregroundStyle(Palette.dark.ink)
             .lineLimit(1)
             .fixedSize()
             .padding(.leading, 11)
@@ -743,5 +770,33 @@ struct SideTabRoot: View {
             .opacity(model.mode == .peek ? 1 : 0)
             .allowsHitTesting(false)
         }
+    }
+}
+
+/// What the tab says at rest: the menu bar's ring, for the same account and in the same colour.
+struct SideTabReading: View {
+    var snapshot: AccountSnapshot?
+
+    var body: some View {
+        let percent = snapshot?.tightest?.usedPercent
+        let tone = Theme.tone(forUsedPercent: percent ?? 0, stale: snapshot?.isStale ?? true)
+        ZStack {
+            Circle().stroke(.white.opacity(0.24), lineWidth: 2.4)
+            if let percent, percent > 0 {
+                Circle()
+                    .trim(from: 0, to: min(1, percent / 100))
+                    .stroke(Color(nsColor: tone.nsColor), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            if let snapshot {
+                Image(systemName: Theme.tileSymbol(snapshot.providerID))
+                    .font(.system(size: 6, weight: .black))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+        }
+        .padding(2.2)
+        .frame(width: 18, height: 18)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(percent.map { "Burn, \(Int($0.rounded()))% used" } ?? "Burn")
     }
 }

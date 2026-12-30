@@ -38,7 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// `burn://toggle`, `burn://show`, `burn://hide`, `burn://refresh`, `burn://update`, `burn://settings[?tab=accounts]`
-    /// — for Shortcuts and scripts.
+    /// (`tab=usage` opens the usage window) — for Shortcuts and scripts.
     /// `burn://capture?path=/tmp/panel.png[&target=menubar|settings|front|sidetab]` writes a PNG of the panel (or that window); `burn://demo` fills it with fixture
     /// accounts (every state at once) for design work; `burn://live` goes back to real data. `burn://sidetab?state=open|rest|peek`
     /// holds the side tab in that state for design work.
@@ -60,7 +60,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "settings":
             panel.hide()
             NSApp.activate()
-            SettingsOpener.open(tab: query.first { $0.name == "tab" }?.value.flatMap(SettingsTab.init(rawValue:)))
+            switch SettingsLink(tab: query.first { $0.name == "tab" }?.value) {
+            case let .settings(tab): SettingsOpener.open(tab: tab)
+            case .usage: UsageOpener.open()
+            }
         case "sidetab":
             if let state = query.first(where: { $0.name == "state" })?.value { SideTabs.shared.review(state: state) }
         case "alerts":
@@ -83,6 +86,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             panel.capture(to: URL(fileURLWithPath: path), target: target, burst: burst)
         default: break
         }
+    }
+
+    /// Opening Burn while it's already running shows Settings: a way in for anyone who can't find the ring or the tab.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        Log.write("reopened")
+        PanelActions.shared.hide()
+        SettingsOpener.open()
+        return false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
