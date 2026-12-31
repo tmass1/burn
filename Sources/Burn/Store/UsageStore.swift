@@ -185,6 +185,7 @@ final class UsageStore {
         computePaces(now: now)
         persist()
         Alerts.shared.evaluate(previous: previous, current: snapshots)
+        Alerts.shared.evaluateSignIns(previous: previous, current: snapshots)
         Alerts.shared.evaluatePace(snapshots: snapshots, paces: paces)
         Alerts.shared.evaluateSurge(snapshots: snapshots, paces: paces)
     }
@@ -211,6 +212,8 @@ final class UsageStore {
             }
         }
         paces = out
+        FoldMemory.shared.settle(quiet: Dictionary(snapshots.map { ($0.id, AccountFold.isQuiet($0, paces: out[$0.id] ?? [:], now: now)) },
+                                                   uniquingKeysWith: { a, _ in a }))
         // For the command-line tool, which reads what the app knows rather than fetching anything itself.
         if let data = try? JSONEncoder().encode(out) {
             try? data.write(to: Self.supportDirectory.appendingPathComponent("paces.json"), options: .atomic)

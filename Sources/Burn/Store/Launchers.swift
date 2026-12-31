@@ -105,11 +105,6 @@ enum Launchers {
         Preferences.shared.installedLaunchers.removeValue(forKey: id)
     }
 
-    /// Every launchable account without a working shim.
-    static func missing(in snapshots: [AccountSnapshot]) -> [AccountSnapshot] {
-        snapshots.filter { canLaunch($0) && !isInstalled($0) }
-    }
-
     static var binOnPath: Bool {
         (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init).contains(binDirectory)
     }

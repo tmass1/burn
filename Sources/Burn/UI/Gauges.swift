@@ -39,42 +39,45 @@ struct RingGauge: View {
 }
 
 /// A window as two marks in one 8 pt lane: solid to what is used now, hatched on to where this pace lands by the
-/// reset. Hatching that would run past the end stops there behind a red cap — the window won't last. Colours follow
-/// the usual thresholds: the solid part by where it is, the hatching by where it lands.
+/// reset. Hatching that would run past the end stops there behind a red cap — the window won't last. Both parts share
+/// one colour, from where the window lands (`WindowOutlook`).
 struct ForecastBar: View {
     var usedPercent: Double
     /// From `Pace.forecast`; nil draws the solid part alone.
     var forecast: Double?
-    var stale: Bool = false
+    var tone: Theme.Tone
     var height: CGFloat = 8
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.panelEntrance) private var entrance
     @State private var shownUsed: Double = 0
     @State private var shownLanding: Double = 0
+    @State private var capIn = false
 
+    /// In the side tab the bars stay empty while it's closed, ready to grow again when it opens.
+    private var waiting: Bool { entrance.isStaged && !entrance.isIn }
     private var over: Bool { (forecast ?? 0) > 100 }
     private var landing: Double { max(usedPercent, min(100, forecast ?? usedPercent)) }
 
     var body: some View {
         let p = Palette.resolve(scheme)
-        let usedTone = Theme.tone(forUsedPercent: usedPercent, stale: stale)
-        let landingTone = over ? Theme.Tone.critical : Theme.tone(forUsedPercent: landing, stale: stale)
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .leading) {
                 Rectangle().fill(p.lane)
-                Hatch(color: landingTone.mark(p))
+                Hatch(color: tone.mark(p))
                     .opacity(0.8)
                     .frame(width: max(0, width * (shownLanding - shownUsed) / 100))
                     .offset(x: width * shownUsed / 100)
                 Rectangle()
-                    .fill(usedTone.mark(p))
+                    .fill(tone.mark(p))
                     .frame(width: width * min(100, shownUsed) / 100)
                 if over {
                     Rectangle()
                         .fill(p.markCritical)
                         .frame(width: 3)
+                        .scaleEffect(x: capIn ? 1 : 0, anchor: .trailing)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
@@ -82,10 +85,24 @@ struct ForecastBar: View {
         }
         .frame(height: height)
         .onAppear {
+            guard !waiting else { return }
+            capIn = true
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.7)) { shownUsed = usedPercent; shownLanding = landing }
         }
-        .onChange(of: usedPercent) { _, _ in withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownUsed = usedPercent; shownLanding = landing } }
-        .onChange(of: forecast) { _, _ in withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownLanding = landing } }
+        .onChange(of: entrance.isIn) { _, isIn in
+            guard entrance.isStaged else { return }
+            withAnimation(entrance.moving(.grow, after: 0.03)) { shownUsed = isIn ? usedPercent : 0 }
+            withAnimation(entrance.moving(.sweep, after: 0.18)) { shownLanding = isIn ? landing : 0 }
+            withAnimation(entrance.moving(.pop, after: 0.5)) { capIn = isIn }
+        }
+        .onChange(of: usedPercent) { _, _ in
+            guard !waiting else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownUsed = usedPercent; shownLanding = landing }
+        }
+        .onChange(of: forecast) { _, _ in
+            guard !waiting else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) { shownLanding = landing }
+        }
         .accessibilityElement()
         .accessibilityLabel("\(Int(usedPercent.rounded())) percent used" + (forecast.map { over ? ", runs out before the reset" : ", \(Int($0.rounded())) by the reset" } ?? ""))
     }

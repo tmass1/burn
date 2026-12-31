@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 
 /// The menu-bar ring. Left click toggles the panel under it; right click gets the utility menu. Pinned accounts get
-/// a ring each beside it, drawn the same way for their own numbers.
+/// a ring each beside it, drawn the same way for their own numbers. All of them go while the side tab is on.
 @MainActor
 final class StatusItemController {
-    private let item: NSStatusItem
+    private var item: NSStatusItem?
     private var pinned: [String: NSStatusItem] = [:]
     private let store: UsageStore
     private let panel: PanelController
@@ -13,18 +13,10 @@ final class StatusItemController {
     init(store: UsageStore, panel: PanelController) {
         self.store = store
         self.panel = panel
-        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        if let button = item.button {
-            button.target = self
-            button.action = #selector(clicked(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-            button.imagePosition = .imageLeading
-            button.imageHugsTitle = true
-        }
         render()
         observe()
-        PanelActions.shared.statusButton = { [weak self] in self?.item.button }
-        if let button = item.button {
+        PanelActions.shared.statusButton = { [weak self] in self?.item?.button }
+        if let button = item?.button {
             Log.write("status item appearance: \(button.effectiveAppearance.name.rawValue) (app: \(NSApp.effectiveAppearance.name.rawValue))")
         }
     }
@@ -34,6 +26,7 @@ final class StatusItemController {
             _ = store.headline
             _ = store.snapshots
             _ = store.isRefreshing
+            _ = Preferences.shared.sideTabEnabled
             _ = Preferences.shared.showPercentInMenuBar
             _ = Preferences.shared.primaryAccountID
             _ = Preferences.shared.pinnedAccountIDs
@@ -47,8 +40,37 @@ final class StatusItemController {
     }
 
     private func render() {
-        if let button = item.button { draw(store.headline, on: button) }
+        syncMain()
+        if let button = item?.button { draw(store.headline, on: button) }
         syncPinned()
+    }
+
+    private var isShown: Bool { !Preferences.shared.sideTabEnabled }
+
+    /// Adds the main ring, or takes it away. Not `isVisible`: macOS remembers that between launches, so an older Burn
+    /// without the side tab would start with no ring and no way in.
+    private func syncMain() {
+        if isShown, item == nil {
+            item = makeItem()
+            Log.write("menu bar: ring shown")
+        } else if !isShown, let old = item {
+            NSStatusBar.system.removeStatusItem(old)
+            item = nil
+            Log.write("menu bar: ring hidden, the side tab is on")
+        }
+    }
+
+    private func makeItem(account id: String? = nil) -> NSStatusItem {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            button.target = self
+            button.action = #selector(clicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.imagePosition = .imageLeading
+            button.imageHugsTitle = true
+            if let id { button.identifier = NSUserInterfaceItemIdentifier(id) }
+        }
+        return item
     }
 
     /// One account's ring, percentage and tooltip on a status button.
@@ -85,21 +107,13 @@ final class StatusItemController {
 
     /// Creates, redraws and removes the pinned accounts' items to match the preference.
     private func syncPinned() {
-        let wanted = Preferences.shared.pinnedAccountIDs
+        let wanted = isShown ? Preferences.shared.pinnedAccountIDs : []
         for id in pinned.keys where !wanted.contains(id) {
             if let item = pinned.removeValue(forKey: id) { NSStatusBar.system.removeStatusItem(item) }
         }
         for id in wanted {
             let item = pinned[id] ?? {
-                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-                if let button = item.button {
-                    button.target = self
-                    button.action = #selector(clicked(_:))
-                    button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-                    button.imagePosition = .imageLeading
-                    button.imageHugsTitle = true
-                    button.identifier = NSUserInterfaceItemIdentifier(id)
-                }
+                let item = makeItem(account: id)
                 pinned[id] = item
                 return item
             }()
@@ -118,38 +132,8 @@ final class StatusItemController {
     }
 
     private func showMenu(from button: NSStatusBarButton) {
-        let menu = NSMenu()
-        menu.addItem(withTitle: "Refresh Now", action: #selector(refreshNow), keyEquivalent: "r").target = self
-        if let id = button.identifier?.rawValue, Preferences.shared.pinnedAccountIDs.contains(id) {
-            let label = store.snapshots.first { $0.id == id }.map { Preferences.shared.label(for: $0) } ?? "this account"
-            let unpin = menu.addItem(withTitle: "Unpin \(label)", action: #selector(unpin(_:)), keyEquivalent: "")
-            unpin.target = self
-            unpin.representedObject = id
-        }
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        let update = menu.addItem(withTitle: Updater.shared.available.map { "Update to Burn \($0)…" } ?? "Check for Updates…",
-                                  action: #selector(checkForUpdates), keyEquivalent: "")
-        update.target = self
-        let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
-        login.target = self
-        login.state = Preferences.shared.launchAtLogin ? .on : .off
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Burn", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let menu = BurnMenu.shared.make(unpinning: button.identifier?.rawValue)
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? button.bounds.height + 4 : -4), in: button)
-    }
-
-    @objc private func refreshNow() { Task { await store.refresh(force: true) } }
-    @objc private func unpin(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        Preferences.shared.pinnedAccountIDs.removeAll { $0 == id }
-    }
-    @objc private func toggleLaunchAtLogin() { Preferences.shared.launchAtLogin.toggle() }
-    @objc private func checkForUpdates() { Updater.shared.checkForUpdates() }
-    @objc private func openSettings() {
-        panel.hide()
-        NSApp.activate()
-        SettingsOpener.open()
     }
 }
 

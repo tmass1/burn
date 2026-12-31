@@ -217,6 +217,9 @@ struct ClaudeProvider: Provider {
             return AccountProblem(kind: .throttled, title: "Couldn't renew the sign-in",
                                   hint: "Anthropic's token endpoint answered 429 to the refresh. Burn keeps trying; if it never clears, sign in again.",
                                   command: target?.command, action: target.map { .signIn($0) })
+        case let ProviderError.refreshRejected(code, _) where code >= 500:
+            // Their server failed; that says nothing about the sign-in.
+            return AccountProblem(kind: .error, title: "HTTP \(code)", hint: "Anthropic's sign-in server answered with an error. Burn keeps trying.", command: nil)
         case ProviderError.refreshRejected:
             return AccountProblem(kind: .signedOut, title: "Session expired", hint: hint,
                                   command: target?.command, action: target.map { .signIn($0) })

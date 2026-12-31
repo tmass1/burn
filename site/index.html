@@ -72,8 +72,10 @@ nav .links a.pill{padding:8px 14px;border-radius:999px;border:1px solid var(--li
 nav .links a.pill::after{display:none}
 nav .links a.pill:hover{border-color:var(--ember);color:var(--ember)}
 
-/* ── hero ───────────────────────────────────────────────── */
-.hero{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:56px;align-items:center;padding:48px 0 88px;position:relative}
+/* ── hero: the page's left edge stands in for the edge of your screen ─────────── */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,540px);column-gap:48px;align-items:center;padding:36px max(28px,calc((100% - 1124px)/2)) 88px 0;position:relative}
+.hero-copy{grid-column:2;grid-row:1}
+.hero .shot{align-self:start;margin-top:40px}
 .eyebrow{display:inline-flex;align-items:center;gap:10px;margin:0 0 22px;font:500 11.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 .eyebrow i{display:inline-block;width:26px;height:9px;border-radius:2px;color:var(--ember)}
 .eyebrow b{color:var(--ember);font-weight:500}
@@ -112,17 +114,15 @@ h1.in em::after{transform:scaleX(1)}
 .req .ver{color:var(--ink);font-weight:600}
 
 /* the product, alive */
-.shot{position:relative;min-height:650px}
-.shot[data-reveal]{transform:translateY(30px) scale(.97)}
+.shot{position:relative;grid-column:1;grid-row:1}
+.shot[data-reveal]{transform:none}
 .shot[data-reveal].in{transition-duration:1.1s}
-.glow{position:absolute;left:50%;top:46%;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;background:radial-gradient(circle,rgba(250,52,53,var(--glow)) 0%,rgba(226,12,41,calc(var(--glow)*.35)) 40%,transparent 70%);filter:blur(40px);animation:breathe 8s ease-in-out infinite alternate;pointer-events:none}
+.glow{position:absolute;left:46%;top:46%;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;background:radial-gradient(circle,rgba(250,52,53,var(--glow)) 0%,rgba(226,12,41,calc(var(--glow)*.35)) 40%,transparent 70%);filter:blur(40px);animation:breathe 8s ease-in-out infinite alternate;pointer-events:none}
 @keyframes breathe{from{transform:scale(.92);opacity:.75}to{transform:scale(1.08);opacity:1}}
-@media (min-width:1300px){.stage{margin-right:-60px}}
-.stage{position:relative;height:650px}
+.stage{position:relative;height:var(--stage-h,620px)}
 .stage .menubar{position:absolute;left:0;right:0;top:0;margin:0;z-index:2}
-.stage .app{position:absolute;right:0;top:34px;width:410px;z-index:2}
 /* Claude Code, burning tokens in the window behind */
-.cc{position:absolute;left:0;top:46px;width:64%;max-width:440px;height:448px;display:flex;flex-direction:column;border-radius:12px;background:#171513;box-shadow:0 40px 80px -30px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.08);overflow:hidden;font:400 11px/1.65 ui-monospace,"SF Mono",Menlo,monospace;color:#d8d3cd;z-index:1}
+.cc{position:absolute;left:124px;top:46px;bottom:0;width:min(calc(100% - 136px),960px);display:flex;flex-direction:column;border-radius:12px;background:#171513;box-shadow:0 40px 80px -30px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.08);overflow:hidden;font:400 12px/1.65 ui-monospace,"SF Mono",Menlo,monospace;color:#d8d3cd;z-index:1}
 .cc-bar{display:flex;align-items:center;gap:7px;flex:none;height:30px;padding:0 12px;background:#211e1b;border-bottom:1px solid rgba(255,255,255,.06);color:#8f877f;font:500 11px var(--sf);white-space:nowrap}
 .cc-bar i{flex:none;width:10px;height:10px;border-radius:50%}
 .cc-bar span{margin-left:8px}
@@ -139,28 +139,53 @@ h1.in em::after{transform:scaleX(1)}
 @keyframes ccShine{to{background-position:-200% 0}}
 .cc-in{margin-top:6px;padding:5px 9px;border:1px solid rgba(255,255,255,.18);border-radius:6px;color:#f3efe9;white-space:pre;overflow:hidden}
 .cc-in .caret{display:inline-block;width:6px;height:1.15em;vertical-align:-3px;background:#f3efe9;animation:blink 1s steps(2) infinite}
-.cc-hint{margin-top:4px;padding-left:2px;color:#6f6862;font-size:10px}
-/* the notification Burn posts when a window won't last */
-.toast{position:absolute;right:0;bottom:16px;z-index:4;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:start;width:330px;padding:10px 12px;border-radius:16px;background:rgba(40,38,40,.84);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);box-shadow:0 22px 50px -16px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.1);color:#f3f3f3;font:400 12px/1.35 var(--sf);opacity:0;transform:translateY(16px) scale(.98);transition:opacity .4s,transform .6s var(--spring);pointer-events:none}
-.toast.on{opacity:1;transform:none}
-.toast img{width:32px;height:32px;border-radius:7px}
-.toast b{display:block;font-weight:700;font-size:12.5px}
-.toast span{display:block}
-.toast .t2{color:#b9b4ae}
-.toast .when{color:#9a948e;font-size:11px}
-.menubar{display:flex;justify-content:flex-end;align-items:center;gap:14px;height:26px;padding:0 12px;background:rgba(18,16,18,.74);color:#e7e3df;font:500 12px var(--sf);border-radius:9px;border:1px solid rgba(255,255,255,.08);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.cc-hint{margin-top:4px;padding-left:2px;color:#6f6862;font-size:11px}
+.menubar{display:flex;align-items:center;gap:14px;height:26px;padding:0 12px 0 14px;background:rgba(18,16,18,.74);color:#e7e3df;font:500 12px var(--sf);border-radius:0 9px 9px 0;border:1px solid rgba(255,255,255,.08);border-left:0;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);white-space:nowrap;overflow:hidden}
+.menubar .mb-app{display:flex;gap:14px;margin-right:auto}
+.menubar .mb-app b{font-weight:700}
 .menubar .mi{font-size:15px;color:#e7e3df}
 .menubar .ring{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 6px;border-radius:5px;background:rgba(255,255,255,.16);font-variant-numeric:tabular-nums}
 .menubar .ring svg{width:15px;height:15px;transform:rotate(-90deg)}
 .menubar .trk{fill:none;stroke:rgba(255,255,255,.24);stroke-width:2.4}
 .menubar .arc{fill:none;stroke:#4ac778;transition:stroke .4s;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:37.7;stroke-dashoffset:37.7}
 
-/* the app's own panel: Forecast on frosted glass */
-.app{position:relative;width:100%;border-radius:18px;padding:10px 14px 4px;color:#f3f3f3;font:500 13px/1.3 var(--sf);
-  background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 32%),linear-gradient(180deg,rgba(26,31,39,.64),rgba(19,23,29,.76));
-  -webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.09),0 60px 110px -36px rgba(0,0,0,.85)}
-@media (prefers-color-scheme:light){.app{background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 32%),linear-gradient(180deg,rgba(26,31,39,.86),rgba(19,23,29,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.09),0 50px 90px -34px rgba(40,20,10,.55)}}
+/* the side tab: one outline, the app's own (SideTabShape), drawn by the script as it springs between states */
+.side{position:absolute;inset:0;z-index:3;pointer-events:none}
+.side-art{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.side-under{opacity:0;transition:opacity .3s ease-in-out}
+.side-glass{position:absolute;inset:0;opacity:0;background:rgba(9,9,11,.84);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);transition:opacity .3s ease-in-out}
+.side-tab{filter:drop-shadow(2px 0 5px transparent) drop-shadow(6px 0 13px transparent);transition:opacity .3s ease-in-out,filter .6s}
+.side[data-mood=close] .side-tab{filter:drop-shadow(2px 0 5px rgba(242,201,114,.6)) drop-shadow(6px 0 12px rgba(242,201,114,.3))}
+.side[data-mood=out] .side-tab{filter:drop-shadow(2px 0 5px rgba(255,70,50,.75)) drop-shadow(6px 0 13px rgba(243,33,50,.45))}
+.side-hair{fill:none;stroke:rgba(255,255,255,.16);stroke-width:1;transition:opacity .2s}
+.side:not([data-mode=rest]) .side-hair,.side:not([data-mood=calm]) .side-hair{opacity:0}
+.side-lines{opacity:0;transition:opacity .3s ease-in-out}
+.side[data-mode=open] .side-under,.side[data-mode=open] .side-glass,.side[data-mode=open] .side-lines{opacity:1}
+.side[data-mode=open] .side-tab{opacity:0}
+.side-peek{position:absolute;left:0;display:flex;align-items:center;justify-content:flex-end;overflow:hidden;opacity:0;transition:opacity .15s}
+.side[data-mode=peek] .side-peek{opacity:1}
+.pk{flex:none;display:flex;align-items:center;gap:6px;padding:0 12px 0 11px;color:#f3f5fa;font:600 12px/1 var(--sf);white-space:nowrap}
+.pk .tile{width:16px;height:16px;border-radius:4.5px}
+.pk .tile svg{width:10px;height:10px}
+.pk-t{display:inline-flex;align-items:center;gap:4px;margin-left:12px}
+.pk-t svg{width:10px;height:10px;fill:#FF583F}
+.side-panel{position:absolute;left:0;display:flex;justify-content:flex-end;align-items:flex-start;overflow:hidden;opacity:0;transition:opacity .1s ease-out}
+.side[data-mode=open] .side-panel{opacity:1;transition-duration:.05s}
+.side-hit{position:absolute;left:0;padding:0;border:0;background:none;appearance:none;cursor:default;pointer-events:auto}
+.side-hit:focus-visible{outline-offset:-2px;border-radius:0 12px 12px 0}
+.tab-hint{position:absolute;left:24px;top:148px;z-index:2;padding:6px 8px;white-space:nowrap;border-radius:7px;background:#000;color:#f3f3f3;font:500 9.5px/1.35 var(--mono);transform:translateY(-50%);box-shadow:0 0 0 1px rgba(255,255,255,.14);transition:opacity .25s;pointer-events:none}
+.tab-hint::before{content:"";position:absolute;left:-4px;top:50%;width:8px;height:8px;margin-top:-4px;background:#000;transform:rotate(45deg);box-shadow:-1px 1px 0 rgba(255,255,255,.14)}
+.side:not([data-mode=rest]) .tab-hint,.tab-hint.gone{opacity:0}
+.pointer{position:absolute;left:0;top:0;z-index:4;width:22px;height:22px;margin:-3px 0 0 -5px;opacity:0;transition:transform .7s cubic-bezier(.45,.05,.2,1),opacity .25s;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.pointer.on{opacity:1}
+@media (hover:none){.tab-hint,.pointer{display:none}}
+
+/* the app's own panel, sitting on the glass */
+.app{position:relative;flex:none;width:420px;padding:10px 14px 4px;color:#f3f3f3;font:500 13px/1.3 var(--sf);--settle:cubic-bezier(.22,1,.36,1)}
+/* Every part arrives on its own beat (--d, in seconds) and resets out of sight on the way out. The app's timings: PanelEntrance.swift */
+.app .en{opacity:0;transform:var(--from,none);transition:opacity .1s ease-out,transform .01s linear .16s}
+.app.in .en{opacity:1;transform:none;transition:opacity .24s ease-out calc(var(--d,0)*1s),transform .42s var(--settle) calc(var(--d,0)*1s)}
+.app.in .en.pop{transition:opacity .24s ease-out calc(var(--d,0)*1s),transform .34s var(--spring) calc(var(--d,0)*1s)}
 .app .ph{display:flex;align-items:center;gap:6px;height:36px;margin-bottom:6px}
 .app .ph .mark{width:15px;height:17px}
 .app .ph .wm{font:800 17.5px/1 ui-rounded,"SF Pro Rounded",var(--sf);letter-spacing:-.03em;color:#f5f5f5;margin-left:3px;margin-right:auto}
@@ -169,30 +194,37 @@ h1.in em::after{transform:scaleX(1)}
 .app .lg i.s{background:#4ac778}.app .lg i.g{margin-left:6px;color:#4ac778}
 .app .hb{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;color:#a1a1a1}
 .app .hb .mi{font-size:16px}
-.app .r{padding:9px 0;border-top:1px solid rgba(255,255,255,.065)}
+.app .r{position:relative;padding:9px 0}
+.app .r::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:rgba(255,255,255,.065);transform:scaleX(0);transform-origin:0 50%;transition:transform .01s linear .16s}
+.app.in .r::before{transform:none;transition:transform .42s ease-out calc(var(--d,0)*1s)}
 .app .rh{display:flex;align-items:center;gap:7px;min-height:18px;margin-bottom:5px;min-width:0}
-.app .tile{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:5px;opacity:0;transform:scale(.5);transition:transform .55s var(--spring),opacity .3s;transition-delay:calc(var(--i)*90ms + 100ms)}
-.app.live .tile{opacity:1;transform:none}
-.app .tile svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.app .t-claude{background:#D97757}.app .t-codex{background:#10A37F}.app .t-grok,.app .t-cursor{background:#f3f3f3}.app .t-copilot{background:#8250df}
-.app .t-grok svg,.app .t-cursor svg{stroke:#1b212a}
+.tile{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:5px}
+.tile svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.t-claude{background:#D97757}.t-codex{background:#10A37F}.t-grok,.t-cursor{background:#f3f3f3}.t-copilot{background:#8250df}
+.t-grok svg,.t-cursor svg{stroke:#1b212a}
 .app .nm{font-weight:700;font-size:13px;white-space:nowrap}
 .app .pl{font-size:11px;color:#a1a1a1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .app .surge{display:inline-flex;align-items:center;gap:3px;flex:none;height:18px;padding:0 7px;border-radius:9px;background:rgba(242,201,114,.15);color:#f1cc71;font-size:11px;font-weight:700;white-space:nowrap;opacity:0;transform:scale(.85);transition:opacity .35s,transform .5s var(--spring)}
-.app .surge.on{opacity:1;transform:none}
+.app.in .surge.on{opacity:1;transform:none}
 .app .surge svg{width:8px;height:10px;fill:#f2c972}
-.app .v{margin-left:auto;display:inline-flex;align-items:center;gap:3px;flex:none;font-size:11.5px;font-weight:700;white-space:nowrap;opacity:0;transform:translateX(6px);transition:opacity .4s,transform .5s var(--ease)}
-.app .v.on{opacity:1;transform:none}
+.app .v{margin-left:auto;display:inline-flex;align-items:center;gap:3px;flex:none;font-size:11.5px;font-weight:700;white-space:nowrap;transform-origin:100% 50%}
+@keyframes flare{0%{transform:scale(.4)}38%{transform:scale(1.28)}67%{transform:scale(.94)}100%{transform:scale(1)}}
+.app.in .v.crit svg{transform-origin:50% 100%;animation:flare .45s ease-out calc(var(--d,0)*1s) both}
 .app .v svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .app .v.ok{color:#4ac778}.app .v.crit{color:#ffa49b}.app .v.warn{color:#f1cc71}.app .v.idle{color:#a1a1a1;font-weight:600}
 .app .v.crit svg,.app .v.warn svg{fill:currentColor;stroke:none}
 .app .bl{display:grid;grid-template-columns:52px minmax(0,1fr) 62px 62px;gap:8px;align-items:center;height:14px;margin-top:5px;font-size:11px}
 .app .lb{color:#a1a1a1;font-weight:500}
 .app .tk{position:relative;height:8px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden}
+.app .fn,.app .fg{position:absolute;inset:0}
+.app .fn{transform:scaleX(0);transform-origin:0 50%;transition:transform .01s linear .16s}
+.app.in .fn{transform:none;transition:transform .56s var(--settle) calc((var(--d,0) + .03)*1s)}
+.app .fg{clip-path:inset(0 calc(100% - var(--u)*1%) 0 0);transition:clip-path .01s linear .16s}
+.app.in .fg{clip-path:inset(0);transition:clip-path .5s var(--settle) calc((var(--d,0) + .18)*1s)}
 .app .tk .now,.app .tk .gh{position:absolute;top:0;bottom:0;left:0;width:0}
 .app .tk .gh{color:var(--c);opacity:.8;background:repeating-linear-gradient(135deg,currentColor 0 2px,transparent 2px 4.5px)}
-.app .tk .cap{position:absolute;right:0;top:0;bottom:0;width:3px;background:#de2f26;opacity:0;transition:opacity .3s}
-.app .tk .cap.on{opacity:1}
+.app .tk .cap{position:absolute;right:0;top:0;bottom:0;width:3px;background:#de2f26;opacity:0;transform:scaleX(0);transform-origin:100% 50%;transition:opacity .1s,transform .01s linear .16s}
+.app.in .tk .cap.on{opacity:1;transform:none;transition:opacity .2s calc((var(--d,0) + .5)*1s),transform .34s var(--spring) calc((var(--d,0) + .5)*1s)}
 .app .nv{font:500 11px var(--mono);font-size:10px;letter-spacing:-.02em;color:rgba(243,243,243,.85);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .app .nv em{font-style:normal;color:rgba(161,161,161,.55);margin:0 2px}
 .app .nv i{font-style:normal}
@@ -208,6 +240,31 @@ h2{font:800 clamp(40px,5.4vw,72px)/.92 var(--display);text-transform:uppercase;l
 h2 em{font-style:normal;color:var(--ember)}
 .sub{font-size:18px;color:var(--ink2);max-width:58ch;margin:0 0 40px;text-wrap:pretty}
 .new{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;background:rgba(243,33,50,.14);color:var(--ember);font:500 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
+
+/* the side tab, state by state: each card's left side is the edge of a screen */
+.states{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.st{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;transition:transform .3s var(--spring),border-color .3s}
+.st:hover{transform:translateY(-3px);border-color:var(--line2)}
+.st-view{position:relative;height:180px;background:linear-gradient(135deg,color-mix(in srgb,var(--ink) 9%,transparent),color-mix(in srgb,var(--ink) 3%,transparent));border-bottom:1px solid var(--line);overflow:hidden}
+.st-view svg.art{position:absolute;left:0;top:0;width:100%;height:100%}
+.st-view .amber{filter:drop-shadow(2px 0 5px rgba(242,201,114,.6)) drop-shadow(6px 0 12px rgba(242,201,114,.3))}
+.st-view .red{filter:drop-shadow(2px 0 5px rgba(255,70,50,.75)) drop-shadow(6px 0 13px rgba(243,33,50,.45))}
+.st-tag{position:absolute;left:32px;display:inline-flex;align-items:center;gap:5px;font:700 11.5px/1 var(--sf);transform:translateY(-50%)}
+.st-tag svg{width:11px;height:11px;fill:currentColor}
+.st-tag.warn{color:var(--warnText)}.st-tag.crit{color:var(--critText)}
+.st-view .pk{position:absolute;left:0;top:68px;height:44px}
+.st-mini{position:absolute;left:0;top:26px;width:216px;padding:4px 12px 0;color:#f3f3f3;font:600 10.5px/1.2 var(--sf)}
+.st-mini div{padding:7px 0;border-top:1px solid rgba(255,255,255,.07)}
+.st-mini div:first-child{border-top:0}
+.st-mini span{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}
+.st-mini em{font-style:normal;font-weight:700;color:#4ac778}
+.st-mini em.x{color:#ffa49b}
+.st-mini u{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.st-mini u i{display:block;height:100%;width:var(--w);background:var(--c)}
+.st-txt{padding:18px 18px 20px}
+.st h3{font:800 25px/1 var(--display);text-transform:uppercase;letter-spacing:.005em;margin:0 0 8px}
+.st p{margin:0;font-size:15px;line-height:1.5;color:var(--ink2)}
+.edge-facts{margin-top:32px}
 
 /* the forecast board */
 .board{position:relative;padding:34px 34px 30px;border:1px solid var(--line2);border-radius:20px;background:linear-gradient(180deg,var(--bg2),var(--bg));overflow:hidden}
@@ -335,18 +392,22 @@ footer .row2{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-con
 footer a{color:var(--ink2);text-decoration:none;transition:color .2s}
 footer a:hover{color:var(--ink)}
 
+@media (max-width:1120px){
+  .hero{grid-template-columns:minmax(0,1fr);row-gap:32px;padding:20px 0 72px}
+  .hero-copy,.shot{grid-column:1;grid-row:auto}
+  .hero-copy{padding:0 28px}
+}
 @media (max-width:960px){
-  .hero,.stat,.install{grid-template-columns:minmax(0,1fr)}
-  .hero{padding-top:20px;gap:24px}
-  .shot{min-height:0;padding:20px 0 10px}
-  .bento{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat,.install{grid-template-columns:minmax(0,1fr)}
+  .bento,.states{grid-template-columns:repeat(2,minmax(0,1fr))}
   .legend{grid-template-columns:repeat(2,minmax(0,1fr))}
   nav .links a:not(.pill){display:none}
 }
 @media (max-width:620px){
   .wrap{padding:0 16px}
   .section{padding:72px 0}
-  .bento,.legend,.priv{grid-template-columns:minmax(0,1fr)}
+  .bento,.legend,.priv,.states{grid-template-columns:minmax(0,1fr)}
+  .hero-copy{padding:0 16px}
   .feat.wide{grid-column:auto}
   .board{padding:22px 18px 20px}
   .eyebrow{font-size:9.5px;gap:8px}
@@ -354,14 +415,13 @@ footer a:hover{color:var(--ink)}
   .pace label{grid-column:1/-1}
   .bmeta .verdict{margin-left:0}
   .app{padding:8px 11px 3px}
-  .app .bl{grid-template-columns:46px minmax(0,1fr) 54px 54px;gap:6px}
+  .app .bl{grid-template-columns:46px minmax(0,1fr) 50px 62px;gap:6px}
+  .menubar{justify-content:flex-end}
+  .menubar .mb-app{display:none}
   .app .pl{display:none}
   .app .lg{display:none}
   .cc{display:none}
-  .stage{height:auto}
-  .stage .menubar,.stage .app{position:relative;top:auto;right:auto}
-  .stage .app{width:100%;margin-top:8px}
-  .toast{bottom:8px;right:6px;width:min(330px,calc(100% - 12px))}
+  .side-hit,.tab-hint,.pointer{display:none}
   .cmp div{grid-template-columns:90px 1fr 60px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -644,6 +704,7 @@ footer a:hover{color:var(--ink)}
         <b>burn</b>
       </a>
       <div class="links">
+        <a href="#edge">Side tab</a>
         <a href="#forecast">Forecast</a>
         <a href="#try">Try it</a>
         <a href="#features">Features</a>
@@ -654,10 +715,10 @@ footer a:hover{color:var(--ink)}
   </div>
 </header>
 
-<main class="wrap">
+<main>
   <section class="hero">
-    <div>
-      <p class="eyebrow" data-reveal><i class="hatch" aria-hidden="true"></i>Menu-bar app for Mac · <b>New: the forecast</b></p>
+    <div class="hero-copy">
+      <p class="eyebrow" data-reveal><i class="hatch" aria-hidden="true"></i>Menu-bar app for Mac · <b>New: the side tab</b></p>
       <h1 data-reveal aria-label="Will your AI plan last until the reset?">
         <span class="w" style="--i:0"><span>Will</span></span>
         <span class="w" style="--i:1"><span>your</span></span>
@@ -668,7 +729,7 @@ footer a:hover{color:var(--ink)}
         <span class="w" style="--i:6"><span><em>the</em></span></span>
         <span class="w" style="--i:7"><span><em>reset?</em></span></span>
       </h1>
-      <p class="lede" data-reveal style="--i:4">Burn watches every account you pay for — Claude, ChatGPT, Grok, Gemini, Cursor, Copilot — and draws each window twice: <span class="solid" aria-hidden="true"></span><b>solid</b> for what you've used, <span class="ghost hatch" aria-hidden="true"></span><b>hatched</b> for where this pace puts you by the reset. Then it tells you in a word: lasts, or out in 25 minutes.</p>
+      <p class="lede" data-reveal style="--i:4">Burn watches every account you pay for — Claude, ChatGPT, Grok, Gemini, Cursor, Copilot — and draws each window twice: <span class="solid" aria-hidden="true"></span><b>solid</b> for what you've used, <span class="ghost hatch" aria-hidden="true"></span><b>hatched</b> for where this pace puts you by the reset. Then it tells you in a word: lasts, or out in 25 minutes. Now it can live on the edge of your screen, as a small tab that glows when an account won't last.</p>
       <div class="cta" data-reveal style="--i:5">
         <a class="btn primary" href="https://github.com/tmass1/burn/releases/latest/download/Burn.dmg" data-track-download="burn" data-platform="macos"><span class="mi" aria-hidden="true">download</span>Download for macOS</a>
         <a class="btn ghost" href="#try"><span class="mi" aria-hidden="true">play_circle</span>Try it in the browser</a>
@@ -679,8 +740,9 @@ footer a:hover{color:var(--ink)}
 
     <div class="shot" id="shot" data-reveal style="--i:2">
       <div class="glow" aria-hidden="true"></div>
-      <div class="stage" role="img" aria-label="Burn in use: a Claude Code session burns through the Personal account's session. Burn's forecast for it goes from lasts to just lasts to out in 26 minutes, marks it 4.7 times the usual pace, and posts a notification.">
+      <div class="stage" id="stage" role="group" aria-label="Burn's side tab on the edge of a Mac screen. A Claude Code session burns through the Personal account: the tab glows, slides out to say who is running out and when, then opens into every account's forecast.">
         <div class="menubar" aria-hidden="true">
+          <span class="mb-app"><b>Terminal</b><span>Shell</span><span>Edit</span><span>View</span></span>
           <span class="ring"><svg viewBox="0 0 16 16"><circle class="trk" cx="8" cy="8" r="6"/><circle class="arc" id="mbring" cx="8" cy="8" r="6"/></svg><span id="mbpct">0%</span></span>
           <span class="mi">wifi</span>
           <span class="mi">battery_full</span>
@@ -695,18 +757,79 @@ footer a:hover{color:var(--ink)}
             <div class="cc-hint">? for shortcuts</div>
           </div>
         </div>
-        <div class="app" id="app" aria-hidden="true">
-          <div class="ph">
-            <svg class="mark" viewBox="180 139 624 719"><defs><linearGradient id="pm" x1="317" y1="766" x2="703" y2="245" gradientUnits="userSpaceOnUse"><stop stop-color="#BD0029"/><stop offset=".38" stop-color="#E20C29"/><stop offset=".76" stop-color="#FA3435"/><stop offset="1" stop-color="#FF583F"/></linearGradient></defs><path d="M 480,326 C 350,319 242,416 238,550 C 233,694 344,800 483,800 C 632,800 746,692 746,551 C 746,512 740,479 729,449" stroke="url(#pm)" stroke-width="116" stroke-linecap="round" fill="none"/><path d="M 679,139 C 669,191 720,216 727,261 C 735,303 705,337 674,367 C 668,331 628,319 624,279 C 618,232 654,188 679,139 Z" fill="url(#pm)"/></svg>
-            <span class="wm">burn</span>
-            <span class="lg"><i class="s"></i>used now<i class="g hatch"></i>by the reset, at this pace</span>
-            <span class="hb"><span class="mi">refresh</span></span>
-            <span class="hb"><span class="mi">settings</span></span>
+        <div class="side" id="side" data-mode="rest" data-mood="calm">
+          <svg class="side-art side-under" aria-hidden="true">
+            <defs>
+              <filter id="sideDrop" filterUnits="userSpaceOnUse" x="-80" y="-80" width="760" height="1400"><feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".42"/></filter>
+              <mask id="sideOut" maskUnits="userSpaceOnUse" x="-80" y="-80" width="760" height="1400"><rect x="-80" y="-80" width="760" height="1400" fill="#fff"/><path id="sideMask" fill="#000"/></mask>
+            </defs>
+            <g mask="url(#sideOut)"><path id="sideShadow" fill="#000" filter="url(#sideDrop)"/></g>
+          </svg>
+          <div class="side-glass" id="sideGlass" aria-hidden="true"></div>
+          <svg class="side-art side-tab" aria-hidden="true"><path id="sideFill" fill="#000"/><path id="sideHair" class="side-hair"/></svg>
+          <svg class="side-art side-lines" aria-hidden="true">
+            <defs><linearGradient id="sideRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".14" stop-color="#fff" stop-opacity=".32"/><stop offset=".82" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient></defs>
+            <path id="sideDark" fill="none" stroke="#000" stroke-opacity=".45"/>
+            <path id="sideLight" fill="none" stroke="url(#sideRim)"/>
+          </svg>
+          <div class="side-peek" id="sidePeek" aria-hidden="true"><div class="pk"><span class="tile t-claude"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"/></svg></span>Personal session<span class="pk-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zM10.2 17.38c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z"/></svg><span id="peekTime">out in 1h 26m</span></span></div></div>
+          <div class="side-panel" id="sidePanel" aria-hidden="true">
+            <div class="app" id="app">
+              <div class="ph">
+                <svg class="mark en pop" style="--d:.06;--from:translateX(-6px) scale(.86);transform-origin:0 50%" viewBox="180 139 624 719"><defs><linearGradient id="pm" x1="317" y1="766" x2="703" y2="245" gradientUnits="userSpaceOnUse"><stop stop-color="#BD0029"/><stop offset=".38" stop-color="#E20C29"/><stop offset=".76" stop-color="#FA3435"/><stop offset="1" stop-color="#FF583F"/></linearGradient></defs><path d="M 480,326 C 350,319 242,416 238,550 C 233,694 344,800 483,800 C 632,800 746,692 746,551 C 746,512 740,479 729,449" stroke="url(#pm)" stroke-width="116" stroke-linecap="round" fill="none"/><path d="M 679,139 C 669,191 720,216 727,261 C 735,303 705,337 674,367 C 668,331 628,319 624,279 C 618,232 654,188 679,139 Z" fill="url(#pm)"/></svg>
+                <span class="wm en pop" style="--d:.06;--from:translateX(-6px) scale(.86);transform-origin:0 50%">burn</span>
+                <span class="lg en" style="--d:.16"><i class="s"></i>used now<i class="g hatch"></i>by the reset, at this pace</span>
+                <span class="hb en" style="--d:.2;--from:scale(.8)"><span class="mi">refresh</span></span>
+                <span class="hb en" style="--d:.23;--from:scale(.8)"><span class="mi">settings</span></span>
+              </div>
+              <div id="rows"></div>
+            </div>
           </div>
-          <div id="rows"></div>
+          <button class="side-hit" id="sideHit" type="button" aria-expanded="false" aria-label="Show every account's forecast"></button>
+          <span class="tab-hint" id="tabHint" aria-hidden="true">Rest your<br>pointer here</span>
+          <svg class="pointer" id="pointer" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v16l4.3-3.8L12 21l2.6-1.1-2.7-5.7 5.7-.2z" fill="#000" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg>
         </div>
-        <div class="toast" id="toast" aria-hidden="true"><img src="assets/burn-midnight.svg" alt=""><div><b>Burn</b><span>Personal session runs out before it resets</span><span class="t2" id="toastBody"></span></div><span class="when">now</span></div>
       </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+  <section class="section" id="edge">
+    <p class="kicker" data-reveal>The side tab</p>
+    <h2 data-reveal style="--i:1">A sliver of screen.<br><em>Until it matters.</em></h2>
+    <p class="sub" data-reveal style="--i:2">Turn it on and Burn sits on the edge of your display, fourteen points wide. The ring stays in the menu bar; the tab is a second way in, one you can see from anywhere on a big screen.</p>
+    <div class="states">
+      <div class="st" data-reveal style="--i:0">
+        <div class="st-view" aria-hidden="true"><svg class="art"><path data-tab="14,56,62,7,7" fill="#000" stroke="rgba(255,255,255,.16)"/></svg></div>
+        <div class="st-txt"><h3>At rest</h3><p>Fourteen points of black on the screen's edge. Calm means no glow at all.</p></div>
+      </div>
+      <div class="st" data-reveal style="--i:1">
+        <div class="st-view" aria-hidden="true">
+          <svg class="art amber"><path data-tab="14,48,18,7,7" fill="#000"/></svg><span class="st-tag warn" style="top:42px">just lasts</span>
+          <svg class="art red"><path data-tab="14,48,114,7,7" fill="#000"/></svg><span class="st-tag crit" style="top:138px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zM10.2 17.38c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z"/></svg>out in 25m</span>
+        </div>
+        <div class="st-txt"><h3>It glows</h3><p>Amber when an account is close. Red when one won't last. There's nothing to read.</p></div>
+      </div>
+      <div class="st" data-reveal style="--i:2">
+        <div class="st-view" aria-hidden="true"><svg class="art red"><path data-peek fill="#000"/></svg><div class="pk"><span class="tile t-claude"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"/></svg></span>Personal session<span class="pk-t"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zM10.2 17.38c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z"/></svg><span>out in 25m</span></span></div></div>
+        <div class="st-txt"><h3>It says who</h3><p>When a window is past half and won't last, the tab slides out with the account and the time left, then goes back.</p></div>
+      </div>
+      <div class="st" data-reveal style="--i:3">
+        <div class="st-view" aria-hidden="true">
+          <svg class="art"><path data-tab="216,132,24,18,9" fill="#0b0b0d" stroke="url(#sideRim)"/></svg>
+          <div class="st-mini">
+            <div><span>Personal<em class="x">out in 25m</em></span><u style="--w:88%;--c:#de2f26"><i></i></u></div>
+            <div><span>Studio<em>lasts</em></span><u style="--w:31%;--c:#4ac778"><i></i></u></div>
+            <div><span>ChatGPT<em>lasts</em></span><u style="--w:58%;--c:#f2c972"><i></i></u></div>
+          </div>
+        </div>
+        <div class="st-txt"><h3>Rest your pointer</h3><p>A quarter of a second, and every account slides out, one at a time. Move away and it's gone.</p></div>
+      </div>
+    </div>
+    <div class="priv edge-facts">
+      <div data-reveal style="--i:0"><b>Your keyboard stays yours</b>Opening it never takes focus, and neither does clicking its buttons. Your next keystroke lands where you were typing.</div>
+      <div data-reveal style="--i:1"><b>Crossing it does nothing</b>It opens when the pointer rests, not when it passes. Closed, it lets clicks through to whatever is under it.</div>
+      <div data-reveal style="--i:2"><b>Off until you want it</b>Settings → Appearance → Side tab, left edge or right. Glass on macOS 26 and later, solid black before that.</div>
     </div>
   </section>
 
@@ -746,7 +869,7 @@ footer a:hover{color:var(--ink)}
         <p>Reaches the limit right around the reset — inside the margin, too close to call plenty.</p>
       </div>
       <div class="leg" data-reveal style="--i:2">
-        <span class="verdict crit"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8.6 1c-.3 1.9 1.6 2.8 1.9 4.4.3 1.6-.9 2.9-2 4-.2-1.3-1.7-1.8-1.9-3.2C6.4 4.4 7.7 2.8 8.6 1zM4.3 8.1c.4 1.1 1.6 1.6 2.2 2.6.7 1.1.4 2.6-.5 3.6 3.6.5 6.6-1.9 6.4-5.2-.1-1.4-.8-2.4-1.5-3.3-.1 1.8-1.4 3.2-3 3.6-1.5.4-2.9-.2-3.6-1.3z"/></svg>out in 25m</span>
+        <span class="verdict crit"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zM10.2 17.38c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z"/></svg>out in 25m</span>
         <div class="mini" style="color:var(--crit)" aria-hidden="true"><i class="g" style="width:100%"></i><i style="width:88%;background:var(--crit)"></i><i style="left:auto;right:0;width:3px;background:var(--crit)"></i></div>
         <div class="nums"><b>88</b> → out</div>
         <p>Runs out before the reset, with a red cap on the bar. A notification says so once the window is half used.</p>
@@ -862,6 +985,7 @@ footer a:hover{color:var(--ink)}
       <div data-reveal style="--i:2"><b>Open source, MIT</b>Swift and SwiftUI, one package, no Xcode project. Read it, build it, change it.</div>
     </div>
   </section>
+  </div>
 </main>
 
 <footer>
@@ -906,7 +1030,7 @@ footer a:hover{color:var(--ink)}
     const el = e.target; el.classList.add('in'); io.unobserve(el);
     const i = parseFloat(getComputedStyle(el).getPropertyValue('--i')) || 0;
     setTimeout(() => el.removeAttribute('data-reveal'), 1200 + i * 90);
-    if (el.id === 'shot') setTimeout(livePanel, reduce ? 0 : 500);
+    if (el.id === 'shot') startHero();
     if (el.id === 'term') playTerminal();
   }), { threshold: .12, rootMargin: '0px 0px -6% 0px' });
   $$('[data-reveal]').forEach(el => io.observe(el));
@@ -927,7 +1051,7 @@ footer a:hover{color:var(--ink)}
   };
   const ICON = {
     ok: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>',
-    crit: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8.6 1c-.3 1.9 1.6 2.8 1.9 4.4.3 1.6-.9 2.9-2 4-.2-1.3-1.7-1.8-1.9-3.2C6.4 4.4 7.7 2.8 8.6 1zM4.3 8.1c.4 1.1 1.6 1.6 2.2 2.6.7 1.1.4 2.6-.5 3.6 3.6.5 6.6-1.9 6.4-5.2-.1-1.4-.8-2.4-1.5-3.3-.1 1.8-1.4 3.2-3 3.6-1.5.4-2.9-.2-3.6-1.3z"/></svg>',
+    crit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.48 12.35c-1.57-4.08-7.16-4.3-5.81-10.23.1-.44-.37-.78-.75-.55C9.29 3.71 6.68 8 8.87 13.62c.18.46-.36.89-.75.59-1.81-1.37-2-3.34-1.84-4.75.06-.52-.62-.77-.91-.34C4.69 10.16 4 11.84 4 14.37c.38 5.6 5.11 7.32 6.81 7.54 2.43.31 5.06-.14 6.95-1.87 2.08-1.93 2.84-5.01 1.72-7.69zM10.2 17.38c1.44-.35 2.18-1.39 2.38-2.31.33-1.43-.96-2.83-.09-5.09.33 1.87 3.27 3.04 3.27 5.08.08 2.53-2.66 4.7-5.56 2.32z"/></svg>',
     warn: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h8v1.4c0 1.9-1.1 3.4-2.6 4.6v1c1.5 1.2 2.6 2.7 2.6 4.6v1.4H4v-1.4c0-1.9 1.1-3.4 2.6-4.6v-1C5.1 6.3 4 4.8 4 2.9z"/></svg>',
   };
   const ACCOUNTS = [
@@ -935,52 +1059,162 @@ footer a:hover{color:var(--ink)}
       w: [['Session', 52, 66, '2h 24m'], ['Weekly', 61, 69, 'Fri 8 AM']] },
     { v: 'claude', name: 'Studio', plan: 'Team · Max 5× · $150/mo', verdict: ['ok', 'lasts'],
       w: [['Session', 31, 56, '2h 13m'], ['Weekly', 44, 72, 'Mon 12 PM'], ['Fable', 12, 23, 'Mon 12 PM']] },
-    { v: 'codex', name: 'ChatGPT', plan: 'Plus · Codex quota · $20/mo', verdict: ['warn', 'just lasts'], note: '2 reset credits',
-      w: [['Session', 86, 100, '48m'], ['Weekly', 15, 64, 'Sat 7 PM']] },
+    { v: 'codex', name: 'ChatGPT', plan: 'Plus · Codex quota · $20/mo', verdict: ['ok', 'lasts'], note: '2 reset credits',
+      w: [['Session', 58, 82, '48m'], ['Weekly', 15, 64, 'Sat 7 PM']] },
     { v: 'grok', name: 'Grok', plan: 'SuperGrok · weekly pool · $30/mo', verdict: ['ok', 'lasts'], w: [['Weekly', 7, 26, 'Sun 2 AM']] },
     { v: 'cursor', name: 'Cursor', plan: 'Pro+ · included usage · $60/mo', verdict: ['ok', 'lasts'], w: [['Monthly', 51, 84, 'Nov 7']] },
     { v: 'copilot', name: 'Copilot', plan: 'Pro · monthly · $10/mo', verdict: ['ok', 'lasts'], w: [['Premium', 22, 55, 'Nov 7']] },
   ];
   const at = (a, part) => a.id ? ` id="${a.id}${part}"` : '';
-  $('#rows').innerHTML = ACCOUNTS.map((a, i) => `
-    <div class="r">
+  // When each part of the panel starts, in seconds after the tab begins to open: the app's own timings (PanelEntrance.swift).
+  const accountAt = i => .12 + i * .06, lineAt = j => .07 + j * .045;
+  const beat = (d, from) => `style="--d:${d.toFixed(3)}${from ? `;--from:${from}` : ''}"`;
+  $('#rows').innerHTML = ACCOUNTS.map((a, i) => {
+    const ad = accountAt(i);
+    return `
+    <div class="r" style="--d:${ad.toFixed(3)}">
       <div class="rh">
-        <span class="tile t-${a.v}" style="--i:${i}"><svg viewBox="0 0 16 16">${GLYPH[a.v]}</svg></span>
-        <span class="nm">${a.name}</span><span class="pl">${a.plan}</span>
-        ${a.surge ? `<span class="surge"${at(a, 'Surge')}><svg viewBox="0 0 8 10"><path d="M4.3 0c-.2 1.2.9 1.8 1.1 2.8.2 1-.5 1.8-1.2 2.5-.1-.8-1-1.1-1.1-2C3 2.6 3.8 1.5 4.3 0zM1.6 4.7c.3.7 1 1 1.4 1.6.4.7.2 1.6-.3 2.2 2.2.3 4.1-1.2 4-3.2-.1-.9-.5-1.5-.9-2-.1 1.1-.9 2-1.9 2.2-.9.3-1.8-.1-2.3-.8z"/></svg>${a.surge}</span>` : ''}
-        <span class="v ${a.verdict[0]}"${at(a, 'V')}>${ICON[a.verdict[0]] || ''}${a.verdict[1]}</span>
+        <span class="tile t-${a.v} en pop" ${beat(ad, 'scale(.55)')}><svg viewBox="0 0 16 16">${GLYPH[a.v]}</svg></span>
+        <span class="nm en" ${beat(ad + .03, 'translateX(-10px)')}>${a.name}</span><span class="pl en" ${beat(ad + .09, 'translateX(-6px)')}>${a.plan}</span>
+        ${a.surge ? `<span class="surge"${at(a, 'Surge')} style="--d:${(ad + .2).toFixed(3)}"><svg viewBox="0 0 8 10"><path d="M4.3 0c-.2 1.2.9 1.8 1.1 2.8.2 1-.5 1.8-1.2 2.5-.1-.8-1-1.1-1.1-2C3 2.6 3.8 1.5 4.3 0zM1.6 4.7c.3.7 1 1 1.4 1.6.4.7.2 1.6-.3 2.2 2.2.3 4.1-1.2 4-3.2-.1-.9-.5-1.5-.9-2-.1 1.1-.9 2-1.9 2.2-.9.3-1.8-.1-2.3-.8z"/></svg>${a.surge}</span>` : ''}
+        <span class="v en ${a.verdict[0]}"${at(a, 'V')} ${beat(ad + .3, 'scale(.92)')}>${ICON[a.verdict[0]] || ''}${a.verdict[1]}</span>
       </div>
       ${a.w.map(([t, u, f, reset], j) => {
-        const over = f > 100, land = Math.min(100, f);
-        return `<div class="bl"><span class="lb">${t}</span><span class="tk"><i class="gh"${at(a, j + 'g')} data-from="${u}" data-to="${land}" style="--c:${over ? '#de2f26' : TONE(land)}"></i><i class="now"${at(a, j + 'n')} data-to="${u}" style="background:${TONE(u)}"></i><b class="cap${over ? ' over' : ''}"${at(a, j + 'c')}></b></span><span class="nv"><i${at(a, j + 'u')}>${u}</i><em>→</em><span${at(a, j + 'l')} class="${over ? 'x' : ''}">${over ? 'out' : land}</span></span><span class="rs"${at(a, j + 'r')}>${reset}</span></div>`;
+        const over = f > 100, land = Math.min(100, f), ld = ad + lineAt(j);
+        return `<div class="bl"><span class="lb en" ${beat(ld, 'translateX(-8px)')}>${t}</span><span class="tk en" ${beat(ld)}><span class="fg" style="--u:${u}"><i class="gh"${at(a, j + 'g')} style="left:${u}%;width:${land - u}%;--c:${over ? '#de2f26' : TONE(land)}"></i></span><span class="fn"><i class="now"${at(a, j + 'n')} style="width:${u}%;background:${TONE(u)}"></i></span><b class="cap${over ? ' on' : ''}"${at(a, j + 'c')}></b></span><span class="nv"><i class="en"${at(a, j + 'u')} data-n="${u}" data-d="${(ld + .03).toFixed(3)}" ${beat(ld)}>${u}</i><em class="en" ${beat(ld + .16)}>→</em><span${at(a, j + 'l')} class="en ${over ? 'x' : ''}" ${beat(ld + .3)}>${over ? 'out' : land}</span></span><span class="rs en"${at(a, j + 'r')} ${beat(ld + .14)}>${reset}</span></div>`;
       }).join('')}
-      ${a.note ? `<div class="note">${a.note}</div>` : ''}
-    </div>`).join('');
+      ${a.note ? `<div class="note en" ${beat(ad + lineAt(a.w.length), 'translateX(-8px)')}>${a.note}</div>` : ''}
+    </div>`;
+  }).join('');
 
-  let panelLive = false;
-  async function livePanel() {
-    if (panelLive) return; panelLive = true;
-    const app = $('#app'); app.classList.add('live');
-    const ring = $('#mbring'), mbpct = $('#mbpct'), C = 37.7;
-    const rows = $$('.r', app);
-    rows.forEach((row, i) => {
-      const nows = $$('.now', row), ghs = $$('.gh', row), delay = i * 120;
-      // solid first, then the hatching runs on to where the pace lands
-      tween(900, p => nows.forEach(n => n.style.width = ease.out(p) * +n.dataset.to + '%'), 150 + delay);
-      tween(900, p => ghs.forEach(g => { const from = +g.dataset.from, to = +g.dataset.to; g.style.left = from + '%'; g.style.width = Math.max(0, to - from) * ease.inOut(p) + '%'; }), 700 + delay)
-        .then(() => { $$('.cap.over', row).forEach(c => c.classList.add('on')); $('.v', row)?.classList.add('on'); if (!$('#pSurge', row)) $('.surge', row)?.classList.add('on'); });
-    });
-    tween(1100, p => { const u = ease.out(p) * 52; ring.style.strokeDashoffset = C * (1 - u / 100); mbpct.textContent = Math.round(u) + '%'; }, 150);
-    setTimeout(burnScene, reduce ? 0 : 2300);
-  }
+  // ── the side tab: the app's outline (SideTabShape), the app's springs. Rest, peek and open are one shape, redrawn each
+  //    frame while it moves. Everything here is in the stage's coordinates; x = 0 is the edge of the "screen".
+  const stage = $('#stage'), side = $('#side'), app = $('#app'), hit = $('#sideHit'), glass = $('#sideGlass'), peek = $('#sidePeek'), panel = $('#sidePanel'), hint = $('#tabHint'), pointer = $('#pointer');
+  const sidePaths = { fill: $('#sideFill'), hair: $('#sideHair'), shadow: $('#sideShadow'), mask: $('#sideMask'), dark: $('#sideDark'), light: $('#sideLight') };
+  const MENU = 26, GAP = 11, CENTER = 148;
+  const n2 = v => +v.toFixed(2);
+  const tabPath = ({ w, h, top, r, f }, inset = 0) => {
+    const y0 = n2(top - f), y1 = n2(top + h + f), t = n2(top + inset), b = n2(top + h - inset), edge = n2(-inset), far = n2(w - inset), ff = n2(f + inset), cf = n2(f);
+    const rr = n2(Math.max(0, Math.min(r, h / 2, w - f) - inset));
+    return `M-20 ${y0}L${edge} ${y0}A${ff} ${ff} 0 0 0 ${cf} ${t}L${n2(far - rr)} ${t}A${rr} ${rr} 0 0 1 ${far} ${n2(t + rr)}L${far} ${n2(b - rr)}A${rr} ${rr} 0 0 1 ${n2(far - rr)} ${b}L${cf} ${b}A${ff} ${ff} 0 0 0 ${edge} ${y1}L-20 ${y1}Z`;
+  };
+  const compact = matchMedia('(max-width:620px)');
+  let mode = 'rest', panelW = 420, panelH = 480, peekW = 240;
+  const goal = () => mode === 'open' ? { w: panelW, h: panelH, top: MENU + GAP, r: 26, f: GAP }
+    : mode === 'peek' ? { w: peekW, h: 44, top: CENTER - 22, r: 16, f: 7 }
+    : { w: 14, h: 56, top: CENTER - 28, r: 8, f: 7 };
+  const shape = goal(), speed = { w: 0, h: 0, top: 0, r: 0, f: 0 };
+  const drawSide = () => {
+    const d = tabPath(shape);
+    sidePaths.fill.setAttribute('d', d); sidePaths.hair.setAttribute('d', d); sidePaths.shadow.setAttribute('d', d); sidePaths.mask.setAttribute('d', d);
+    sidePaths.dark.setAttribute('d', tabPath(shape, .5)); sidePaths.light.setAttribute('d', tabPath(shape, 1.5));
+    glass.style.clipPath = `path("${d}")`;
+    for (const el of [peek, panel]) { el.style.top = shape.top + 'px'; el.style.width = shape.w + 'px'; el.style.height = shape.h + 'px'; }
+    panel.style.borderRadius = `0 ${shape.r}px ${shape.r}px 0`;
+  };
+  const placeHit = () => {
+    const z = mode === 'open' ? [MENU + GAP, panelW + 14, panelH] : mode === 'peek' ? [CENTER - 28, peekW, 56] : [CENTER - 34, 30, 68];
+    hit.style.top = z[0] + 'px'; hit.style.width = z[1] + 'px'; hit.style.height = z[2] + 'px';
+  };
+  let moving = 0, movedAt = 0;
+  const moveSide = now => {
+    // SwiftUI's spring(response:dampingFraction:), in plain numbers
+    const [response, damping] = mode === 'rest' ? [.34, .9] : [.5, .74];
+    const k = (2 * Math.PI / response) ** 2, c = 4 * Math.PI * damping / response, to = goal();
+    const dt = Math.min(.032, (now - movedAt) / 1000) / 4; movedAt = now;
+    let busy = false;
+    for (const key in shape) {
+      for (let i = 0; i < 4; i++) { speed[key] += (-k * (shape[key] - to[key]) - c * speed[key]) * dt; shape[key] += speed[key] * dt; }
+      if (Math.abs(shape[key] - to[key]) > .04 || Math.abs(speed[key]) > .4) busy = true;
+    }
+    if (!busy) { Object.assign(shape, to); Object.keys(speed).forEach(key => speed[key] = 0); }
+    drawSide();
+    moving = busy ? requestAnimationFrame(moveSide) : 0;
+  };
+
+  // The used numbers count up with their bars. The story keeps feeding them underneath, so they land on the live value.
+  const usedNumbers = $$('.nv i', app);
+  let counting = false;
+  const setUsed = (el, v) => { el.dataset.n = v; if (!counting) el.textContent = Math.round(v); };
+  const countUp = () => {
+    if (reduce) return;
+    counting = true;
+    const t0 = performance.now();
+    const step = now => {
+      let busy = false;
+      usedNumbers.forEach(el => {
+        const p = clamp01(((now - t0) / 1000 - el.dataset.d) / .56);
+        if (p < 1) busy = true;
+        el.textContent = Math.round(el.dataset.n * (1 - Math.pow(1 - p, 4)));
+      });
+      if (busy && mode === 'open') requestAnimationFrame(step);
+      else { counting = false; usedNumbers.forEach(el => el.textContent = Math.round(el.dataset.n)); }
+    };
+    requestAnimationFrame(step);
+  };
+
+  const setMode = next => {
+    if (next === mode) return;
+    mode = next;
+    side.dataset.mode = next;
+    app.classList.toggle('in', next === 'open');
+    hit.setAttribute('aria-expanded', next === 'open');
+    if (next === 'peek') peekW = $('.pk', peek).offsetWidth;
+    placeHit();
+    if (next === 'open') countUp();
+    if (reduce) { Object.assign(shape, goal()); drawSide(); return; }
+    if (!moving) { movedAt = performance.now(); moving = requestAnimationFrame(moveSide); }
+  };
+  const measureSide = () => {
+    panelW = compact.matches ? Math.min(420, stage.clientWidth - 16) : 420;
+    app.style.width = panelW + 'px';
+    panelH = app.offsetHeight;
+    peekW = $('.pk', peek).offsetWidth;
+    stage.style.setProperty('--stage-h', (MENU + GAP + panelH + 40) + 'px');
+    if (!moving) { Object.assign(shape, goal()); drawSide(); }
+    placeHit();
+  };
+  measureSide();
+  document.fonts?.ready.then(measureSide);
+  addEventListener('resize', measureSide);
+
+  // Rest on it and it opens; leave and it closes: the app's own delays, and the visitor always outranks the loop below.
+  let overTab = false, overStage = false, kept = false, dismissed = false, opening = 0, closing = 0, lastPointer = 'mouse';
+  stage.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { overStage = true; hint.classList.add('gone'); } });
+  stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') overStage = false; });
+  hit.addEventListener('pointerdown', e => lastPointer = e.pointerType);
+  hit.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse') return;
+    overTab = true; clearTimeout(closing); closing = 0;
+    if (mode !== 'open') opening = setTimeout(() => setMode('open'), 250);
+  });
+  hit.addEventListener('pointerleave', e => {
+    if (e.pointerType !== 'mouse') return;
+    overTab = false; clearTimeout(opening);
+    closing = setTimeout(() => { closing = 0; dismissed = true; if (!overTab && !kept) setMode('rest'); }, 320);
+  });
+  // Keyboard and touch have no "rest", so for them it's a plain switch.
+  hit.addEventListener('click', e => {
+    if (e.detail !== 0 && lastPointer === 'mouse') return;
+    kept = mode !== 'open';
+    dismissed = !kept;
+    setMode(kept ? 'open' : 'rest');
+  });
+  hit.addEventListener('keydown', e => { if (e.key === 'Escape' && kept) { kept = false; dismissed = true; setMode('rest'); } });
 
   // ── the scene: Claude Code takes a prompt and starts burning; Burn's forecast for that session follows it, by the
-  //    app's own rules — tone by where a bar is, hatching by where this pace lands, "out" once it runs out first
-  function burnScene() {
+  //    app's own rules — tone by where a bar is, hatching by where this pace lands, "out" once it runs out first. The
+  //    tab follows the same numbers: it warms, says who, a pointer comes to rest on it, and every account slides out.
+  let heroStarted = false;
+  function startHero() {
+    if (heroStarted) return; heroStarted = true;
     const g = id => document.getElementById(id);
     const S = { n0: g('p0n'), g0: g('p0g'), c0: g('p0c'), u0: g('p0u'), l0: g('p0l'), r0: g('p0r'), n1: g('p1n'), g1: g('p1g'), u1: g('p1u'), l1: g('p1l'),
-      v: g('pV'), surge: g('pSurge'), ring: g('mbring'), pct: g('mbpct'), log: g('ccLog'), body: g('ccBody'), spin: g('ccSpin'), type: g('ccType'), toast: g('toast'), toastBody: g('toastBody') };
+      v: g('pV'), surge: g('pSurge'), ring: g('mbring'), pct: g('mbpct'), log: g('ccLog'), body: g('ccBody'), spin: g('ccSpin'), type: g('ccType'), peekTime: g('peekTime') };
     const C = 37.7, T = 18, BURN0 = 3, BURN1 = 12.5, USUAL = 6;
+    // The first time through, the panel opens right away, so the product is the first thing you see. After that it earns it.
+    const INTRO = 5;
+    const PEEK = 6.9, PEEK_END = 9.3, ARRIVE = 9.4, OPEN = 10.3, LEAVE = 15.6, CLOSE = 16.4;
     const PROMPT = 'rewrite the forecast engine';
     const tool = (name, arg) => `<span class="cc-dot">⏺</span> ${name}(${arg})`;
     const out = html => `<span class="cc-sub">  ⎿  </span>${html}`;
@@ -997,14 +1231,14 @@ footer a:hover{color:var(--ink)}
     const hm = h => `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m`;
     const mins = m => m < 60 ? `${Math.max(1, Math.round(m))}m` : `${Math.floor(m / 60)}h ${Math.round(m % 60)}m`;
     const dur = sec => sec >= 60 ? `${Math.floor(sec / 60)}m ${Math.floor(sec % 60)}s` : `${Math.floor(sec)}s`;
-    let shown = 0, lastVerdict = '', toastOn = false;
+    let shown = 0, lastVerdict = '';
     const clear = () => { S.log.innerHTML = HEAD.map(h => `<div class="cc-l">${h}</div>`).join(''); S.log.style.opacity = 1; S.body.scrollTop = 0; shown = 0; };
 
     const frame = s => {
       S.type.textContent = s < BURN0 ? PROMPT.slice(0, s < .8 ? 0 : Math.floor((s - .8) / .075)) : '';
       while (shown < LOG.length && LOG[shown][0] <= s) S.log.insertAdjacentHTML('beforeend', `<div class="cc-l">${LOG[shown++][1]}</div>`);
       const p = clamp01((s - BURN0) / (BURN1 - BURN0));
-      const back = s > 16.3 ? ease.inOut(clamp01((s - 16.3) / 1.5)) : 0;   // the last moment eases back to the quiet start
+      const back = s > CLOSE ? ease.inOut(clamp01((s - CLOSE) / 1.4)) : 0;   // the last moment eases back to the quiet start
       const u = 52 + 36 * Math.pow(p, 1.5) * (1 - back);
       const r = USUAL + 22 * ease.inOut(clamp01((s - BURN0) / 5)) * (1 - back);
       const resetH = 2.4 - .25 * p * (1 - back);
@@ -1013,15 +1247,17 @@ footer a:hover{color:var(--ink)}
       S.n0.style.width = u + '%'; S.n0.style.background = TONE(u);
       S.g0.style.left = u + '%'; S.g0.style.width = (land - u) + '%'; S.g0.style.setProperty('--c', fast ? '#de2f26' : TONE(land));
       S.c0.classList.toggle('on', fast);
-      S.u0.textContent = Math.round(u);
-      S.l0.textContent = fast ? 'out' : Math.round(land); S.l0.className = fast ? 'x' : '';
+      setUsed(S.u0, u);
+      S.l0.textContent = fast ? 'out' : Math.round(land); S.l0.className = fast ? 'en x' : 'en';
       S.r0.textContent = hm(resetH);
       const w = 61 + 2 * p * (1 - back), wl = 69 + 2 * p * (1 - back);
       S.n1.style.width = w + '%'; S.n1.style.background = TONE(w);
       S.g1.style.left = w + '%'; S.g1.style.width = (wl - w) + '%'; S.g1.style.setProperty('--c', TONE(wl));
-      S.u1.textContent = Math.round(w); S.l1.textContent = Math.round(wl);
+      setUsed(S.u1, w); S.l1.textContent = Math.round(wl);
       const [cls, text] = fast ? ['crit', `out in ${mins(runOut * 60)}`] : land >= 95 ? ['warn', 'just lasts'] : ['ok', 'lasts'];
-      if (cls + text !== lastVerdict) { S.v.className = `v on ${cls}`; S.v.innerHTML = ICON[cls] + text; lastVerdict = cls + text; }
+      if (cls + text !== lastVerdict) { S.v.className = `v en ${cls}`; S.v.innerHTML = ICON[cls] + text; lastVerdict = cls + text; }
+      side.dataset.mood = fast ? 'out' : land >= 95 ? 'close' : 'calm';
+      if (mode !== 'peek') S.peekTime.textContent = `out in ${mins(runOut * 60)}`;
       const multiple = r / USUAL;
       S.surge.classList.toggle('on', multiple >= 3);
       S.surge.lastChild.nodeValue = `${multiple.toFixed(1)}× usual`;
@@ -1030,21 +1266,45 @@ footer a:hover{color:var(--ink)}
         const tokens = 48.2 * Math.min(1, (u - 52) / 36) + 3.1 * clamp01((s - BURN1) / 2.7);
         S.spin.innerHTML = `${SPIN[Math.floor(s * 7) % 6]} <span class="word">Burning…</span>\n<span class="meta">  ${dur((s - BURN0) * 7.6)} · ↓ ${tokens.toFixed(1)}k tokens · esc to interrupt</span>`;
       } else S.spin.textContent = '';
-      const wantToast = s >= 12.6 && s < 15.8;
-      if (wantToast && !toastOn) S.toastBody.textContent = `${Math.round(r)} %/h · out in ${mins(runOut * 60)} · resets in ${hm(resetH)}`;
-      if (wantToast !== toastOn) { S.toast.classList.toggle('on', wantToast); toastOn = wantToast; }
       S.log.style.opacity = 1 - back;
       S.body.scrollTop = S.body.scrollHeight;   // a terminal fills from the top, then scrolls
     };
 
+    // Where the scene wants the tab at this moment. A visitor's pointer or keyboard outranks it.
+    const direct = s => {
+      if (compact.matches) { setMode('open'); return; }
+      let want = s < 0 ? (s > -INTRO + .5 && s < -.6 ? 'open' : 'rest')
+        : s >= PEEK && s < PEEK_END ? 'peek'
+        : s >= OPEN && s < CLOSE ? 'open' : 'rest';
+      if (want !== 'open') dismissed = false;
+      if (overTab || kept || closing) return;
+      if (want === 'open' && (dismissed || (overStage && mode !== 'open'))) want = 'rest';
+      setMode(want);
+    };
+    // The pointer that shows it's the resting that opens it. Your own pointer on the stage retires it.
+    const OFF = 'translate(330px,330px)', ON_TAB = `translate(7px,${CENTER}px)`, AWAY = 'translate(470px,360px)';
+    let pointerAt = '';
+    const directPointer = s => {
+      const place = overStage || kept || s < ARRIVE - .4 || s >= CLOSE + .4 ? 'off' : s < ARRIVE ? 'ready' : s < LEAVE ? 'tab' : 'away';
+      if (place === pointerAt) return;
+      pointerAt = place;
+      pointer.classList.toggle('on', place !== 'off');
+      pointer.style.transform = place === 'tab' ? ON_TAB : place === 'away' ? AWAY : OFF;
+    };
+
     clear();
-    if (reduce) { frame(BURN1); return; }
-    let s = 0, last = null, raf = null, visible = true;
+    frame(0);
+    if (reduce) { hint.classList.add('gone'); frame(BURN1); setMode('open'); return; }
+    tween(1100, p => { const u = ease.out(p) * 52; S.ring.style.strokeDashoffset = C * (1 - u / 100); S.pct.textContent = Math.round(u) + '%'; }, 150);
+
+    let s = -INTRO, last = null, raf = null, visible = true;
     const loop = now => {
       const dt = last == null ? 0 : Math.min(.1, (now - last) / 1000);
       last = now; s += dt;
       if (s >= T) { s -= T; clear(); }
-      frame(s);
+      if (s >= 0) frame(s);
+      direct(s);
+      directPointer(s);
       raf = requestAnimationFrame(loop);
     };
     const play = () => { if (!raf && visible) { last = null; raf = requestAnimationFrame(loop); } };
@@ -1052,6 +1312,16 @@ footer a:hover{color:var(--ink)}
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible ? play() : pause(); }, { threshold: .15 }).observe($('#shot'));
     play();
   }
+
+  // ── the side tab's section: each state, in the same outline as the real thing
+  $$('[data-tab]').forEach(el => {
+    const [w, h, top, r, f] = el.dataset.tab.split(',').map(Number);
+    el.setAttribute('d', tabPath({ w, h, top, r, f }));
+  });
+  $$('[data-peek]').forEach(el => {
+    const w = el.closest('.st-view').querySelector('.pk').offsetWidth;
+    el.setAttribute('d', tabPath({ w, h: 44, top: 68, r: 16, f: 7 }));
+  });
 
   // ── the forecast board: drag the pace, watch the session play out by the app's own rules
   (() => {

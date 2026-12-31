@@ -1,43 +1,56 @@
 import AppKit
 import SwiftUI
 
-/// Root of the floating panel: the wordmark and the forecast's legend, then one section per account, on frosted
-/// glass with 18 pt corners.
+/// Root of the floating panel: the wordmark, then one section per account, on frosted glass with 18 pt corners. An
+/// account that opens or closes changes its height, so it reports that for the window to follow; until the window has,
+/// the panel stays put at the top.
 struct PanelRoot: View {
     var store: UsageStore
+    var onHeight: (CGFloat) -> Void = { _ in }
 
     var body: some View {
         PanelView(store: store)
             .frame(width: PanelController.width)
-            .background { PanelGlass() }
+            .fixedSize(horizontal: false, vertical: true)
+            .background { GroundGlass() }
             .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
-            .overlay { PanelRim() }
             .padding(1)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight($0) }
+            .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
 struct PanelView: View {
+    /// The space at the sides. The header's glyphs, the dividers and the bars all end on it.
+    static let inset: CGFloat = 26
+
     var store: UsageStore
 
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.panelEntrance) private var entrance
     private var p: Palette { .resolve(scheme) }
 
     var body: some View {
         let cards = store.visibleSnapshots
         VStack(spacing: 0) {
             header
-            if !VendorStatus.shared.trouble.isEmpty { vendorNotice }
+            if !VendorStatus.shared.trouble.isEmpty {
+                vendorNotice
+                    .entrance(after: PanelEntrance.Timing.legend, slide: 8)
+            }
             VStack(spacing: 0) {
                 if cards.isEmpty {
                     emptyState
+                        .entrance(after: PanelEntrance.Timing.firstAccount)
                 } else {
-                    ForEach(cards) { snapshot in
+                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, snapshot in
                         AccountCard(snapshot: snapshot, paces: store.paces[snapshot.id] ?? [:])
+                            .environment(\.panelEntrance, entrance.after(PanelEntrance.Timing.account(index, of: cards.count)))
                     }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 4)
+            .padding(.horizontal, Self.inset)
+            .padding(.bottom, 12)
         }
     }
 
@@ -63,59 +76,46 @@ struct PanelView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 8)
+        .padding(.horizontal, Self.inset)
+        .padding(.bottom, 12)
     }
 
     private var header: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
             HStack(spacing: 6) {
                 Wordmark(height: 17, ink: p.title)
+                    .entrance(after: PanelEntrance.Timing.logo, slide: 6, scale: 0.86, anchor: .leading, curve: .pop)
                 Spacer(minLength: 10)
                 if let version = Updater.shared.available {
                     UpdatePill(version: version)
-                } else {
-                    // The legend at full length when it fits beside the buttons, shorter when it doesn't.
-                    ViewThatFits(in: .horizontal) {
-                        legend(full: true)
-                        legend(full: false)
-                        Color.clear.frame(width: 0, height: 0)
-                    }
+                        .entrance(after: PanelEntrance.Timing.legend)
                 }
                 HeaderButton(symbol: "arrow.clockwise",
                              help: store.lastRefresh.map { "Refresh now — updated \(Relative.ago($0, from: context.date))" } ?? "Refresh now",
                              spinning: store.isRefreshing) {
                     Task { await store.refresh(force: true) }
                 }
+                .entrance(after: PanelEntrance.Timing.buttons, scale: 0.8)
+                HeaderButton(symbol: "chart.xyaxis.line", help: "Usage history") {
+                    PanelActions.shared.hide()
+                    UsageOpener.open()
+                }
+                .accessibilityLabel("Usage history")
+                .entrance(after: PanelEntrance.Timing.buttons + 0.015, scale: 0.8)
                 HeaderButton(symbol: "gearshape", help: "Settings") {
                     PanelActions.shared.hide()
                     NSApp.activate()
                     SettingsOpener.open()
                 }
+                .entrance(after: PanelEntrance.Timing.buttons + 0.03, scale: 0.8)
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
+            .padding(.leading, Self.inset)
+            // The glyphs end on the inset; their hover squares reach past it.
+            .padding(.trailing, Self.inset - 7)
+            // The buttons are taller than the wordmark, which starts 24 from the top.
+            .padding(.top, 18.5)
+            .padding(.bottom, 12)
         }
-    }
-
-    /// How to read a bar: solid is used now, hatched is where this pace lands by the reset.
-    private func legend(full: Bool) -> some View {
-        HStack(spacing: 5) {
-            Capsule().fill(p.markFine).frame(width: 14, height: 6)
-            Text(full ? "used now" : "now")
-            Hatch(color: p.markFine)
-                .frame(width: 14, height: 6)
-                .clipShape(Capsule())
-                .padding(.leading, 7)
-            Text(full ? "by the reset, at this pace" : "by the reset")
-        }
-        .font(.system(size: 10.5))
-        .foregroundStyle(p.muted)
-        .lineLimit(1)
-        .fixedSize()
-        .help("Each bar is solid to what's used now and hatched on to where the current pace lands by the reset. Hatching that ends at a red cap means that window runs out first.")
     }
 
     private var emptyState: some View {
